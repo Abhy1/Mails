@@ -26,34 +26,25 @@ export function useFirebase() {
 
 export function useFirebaseApp() {
   const context = useFirebase();
-  if (!context?.firebaseApp) {
-    throw new Error('Firebase app not available');
-  }
-  return context.firebaseApp;
+  return context?.firebaseApp ?? null;
 }
 
 export function useAuth() {
   const context = useFirebase();
-  if (!context?.auth) {
-    throw new Error('Firebase Auth not available');
-  }
-  return context.auth;
+  return context?.auth ?? null;
 }
 
 export function useFirestore() {
   const context = useFirebase();
-  if (!context?.firestore) {
-    throw new Error('Firestore not available');
-  }
-  return context.firestore;
+  return context?.firestore ?? null;
 }
 
 
 interface FirebaseProviderProps {
   children: React.ReactNode;
-  firebaseApp: FirebaseApp;
-  auth: Auth;
-  firestore: Firestore;
+  firebaseApp: FirebaseApp | undefined;
+  auth: Auth | undefined;
+  firestore: Firestore | undefined;
 }
 
 export function FirebaseProvider({
@@ -64,9 +55,9 @@ export function FirebaseProvider({
 }: FirebaseProviderProps) {
   const value = useMemo(
     () => ({
-      firebaseApp,
-      auth,
-      firestore,
+      firebaseApp: firebaseApp || null,
+      auth: auth || null,
+      firestore: firestore || null,
     }),
     [firebaseApp, auth, firestore]
   );

@@ -12,23 +12,26 @@ export { FirebaseClientProvider } from './client-provider';
 export { useUser } from './auth/use-user';
 
 
-let firebaseApp: FirebaseApp;
-let auth: Auth;
-let firestore: Firestore;
+let firebaseApp: FirebaseApp | undefined;
+let auth: Auth | undefined;
+let firestore: Firestore | undefined;
 
 function initializeFirebase(): {
   firebaseApp: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
 } {
-  if (getApps().length === 0) {
-    firebaseApp = initializeApp(firebaseConfig);
-  } else {
-    firebaseApp = getApp();
+  if (typeof window !== 'undefined') {
+    if (getApps().length === 0) {
+        firebaseApp = initializeApp(firebaseConfig);
+      } else {
+        firebaseApp = getApp();
+      }
+      auth = getAuth(firebaseApp);
+      firestore = getFirestore(firebaseApp);
   }
-  auth = getAuth(firebaseApp);
-  firestore = getFirestore(firebaseApp);
-  return { firebaseApp, auth, firestore };
+  // On the server, we return undefined
+  return { firebaseApp, auth, firestore } as any;
 }
 
 // Immediately initialize

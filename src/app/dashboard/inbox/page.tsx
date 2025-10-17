@@ -14,8 +14,8 @@ export default function InboxPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  const emailsRef = collection(firestore, 'emails');
-  const emailsQuery = user ? query(emailsRef, where('recipient.email', '==', user.email), orderBy('date', 'desc')) : null;
+  const emailsRef = firestore ? collection(firestore, 'emails') : null;
+  const emailsQuery = user && emailsRef ? query(emailsRef, where('recipient.email', '==', user.email), orderBy('date', 'desc')) : null;
   const [emailsSnapshot, loading, error] = useCollection(emailsQuery);
 
   const emails = emailsSnapshot?.docs.map(doc => ({ id: doc.id, ...doc.data() } as Email)) || [];

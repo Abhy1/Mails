@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { EmailViewClient } from '@/components/email-view-client';
 import { useFirestore } from '@/firebase';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { useDocument } from 'react-firebase-hooks/firestore';
 import type { Email } from '@/lib/data';
 import { useEffect } from 'react';
@@ -15,17 +15,18 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function EmailViewPage() {
   const { id } = useParams() as { id: string };
   const firestore = useFirestore();
-  const emailRef = doc(firestore, 'emails', id);
+  const emailRef = firestore ? doc(firestore, 'emails', id) : null;
 
   const [emailSnapshot, loading, error] = useDocument(emailRef);
 
   const email = emailSnapshot?.exists() ? { id: emailSnapshot.id, ...emailSnapshot.data() } as Email : null;
 
   useEffect(() => {
-    if (email && !email.isRead) {
-      updateDoc(emailRef, { isRead: true });
+    if (emailSnapshot && email && !email.isRead) {
+      // It's safe to update here because emailSnapshot.ref is available
+      updateDoc(emailSnapshot.ref, { isRead: true });
     }
-  }, [email, emailRef]);
+  }, [email, emailSnapshot]);
 
   if (loading) {
     return (
@@ -45,6 +46,9 @@ export default function EmailViewPage() {
   }
 
   if (!email || error) {
+    if (error) {
+      console.error("Error loading email:", error);
+    }
     notFound();
   }
 
