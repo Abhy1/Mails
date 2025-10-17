@@ -1,4 +1,4 @@
-// IMPORTANT: Replace with your actual Firebase config
+// src/firebase/config.ts
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
