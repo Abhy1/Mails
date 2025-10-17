@@ -284,7 +284,7 @@ export function SignupForm() {
                 <p className="text-muted-foreground">
                   For an extra layer of security when accessing attachments.
                 </p>
-                <BiometricScanner onComplete={() => onNextStep()} />
+                <BiometricScanner onComplete={onNextStep} />
               </div>
             )}
 
