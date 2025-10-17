@@ -112,7 +112,6 @@ export function SignupForm() {
     }
     
     try {
-      form.formState.isSubmitting = true;
       // 1. Create user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -151,8 +150,6 @@ export function SignupForm() {
       });
        // If signup fails, go back to the details step to allow user to correct info
       setStep('details');
-    } finally {
-        form.formState.isSubmitting = false;
     }
   };
 
