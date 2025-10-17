@@ -1,4 +1,3 @@
-// @/app/actions.ts
 'use server';
 
 import {
@@ -10,7 +9,6 @@ import {
 export async function checkRecipientKey(
   input: RecipientKeyRetrievalInput
 ): Promise<RecipientKeyRetrievalOutput> {
-  // In a real app, you might add more logic here, like authentication checks.
   try {
     const result = await recipientKeyRetrieval(input);
     return result;
@@ -21,6 +19,7 @@ export async function checkRecipientKey(
       hasKey: false,
       prompt:
         "Could not verify recipient's encryption status. Would you like to send an unencrypted email, or cancel and try again later?",
+      recipientProfile: null,
     };
   }
 }

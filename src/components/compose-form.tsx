@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -19,7 +18,6 @@ import { Switch } from '@/components/ui/switch';
 import { Paperclip, Send, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { checkRecipientKey } from '@/app/actions';
-import { mockUser } from '@/lib/data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +31,10 @@ import {
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useUser, useFirestore } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import type { UserProfile } from '@/lib/data';
+import { simpleCipher } from '@/lib/utils';
 
 const formSchema = z.object({
   recipient: z.string().email(),
@@ -44,6 +46,7 @@ const formSchema = z.object({
 type RecipientStatus = {
   hasKey: boolean;
   prompt: string;
+  recipientProfile?: UserProfile | null;
 } | null;
 
 export function ComposeForm() {
@@ -52,6 +55,8 @@ export function ComposeForm() {
   const [showDialog, setShowDialog] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -65,11 +70,12 @@ export function ComposeForm() {
 
   const handleRecipientBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     const recipientEmail = e.target.value;
-    if (form.getValues('isEncrypted') && recipientEmail) {
+    if (form.getValues('isEncrypted') && recipientEmail && user?.email) {
       startTransition(async () => {
+        setRecipientStatus(null);
         const status = await checkRecipientKey({
           recipientEmail,
-          senderEmail: mockUser.email,
+          senderEmail: user.email!,
         });
         setRecipientStatus(status);
         if (!status.hasKey) {
@@ -79,13 +85,44 @@ export function ComposeForm() {
     }
   };
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log('Sending email:', values);
-    toast({
-      title: 'Email Sent!',
-      description: `Your message to ${values.recipient} is on its way.`,
-    });
-    router.push('/dashboard/sent');
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!user || !user.email) {
+      toast({ variant: 'destructive', title: 'You must be logged in to send an email.' });
+      return;
+    }
+  
+    const bodyToSave = values.isEncrypted && recipientStatus?.recipientProfile?.secretKey
+      ? simpleCipher(values.body, recipientStatus.recipientProfile.secretKey)
+      : values.body;
+
+    try {
+      const emailsCollection = collection(firestore, 'emails');
+      await addDoc(emailsCollection, {
+        sender: {
+          name: user.displayName || user.email,
+          email: user.email,
+        },
+        recipient: {
+          name: values.recipient, // In a real app, you might look up the recipient's name
+          email: values.recipient,
+        },
+        subject: values.subject,
+        body: bodyToSave,
+        date: serverTimestamp(),
+        isRead: false,
+        isEncrypted: values.isEncrypted,
+        attachment: null, // Attachment logic not implemented yet
+      });
+
+      toast({
+        title: 'Email Sent!',
+        description: `Your message to ${values.recipient} is on its way.`,
+      });
+      router.push('/dashboard/sent');
+    } catch (error) {
+      console.error("Error sending email:", error);
+      toast({ variant: 'destructive', title: 'Failed to send email', description: 'Please try again.' });
+    }
   }
   
   const handleDialogAction = (sendUnencrypted: boolean) => {
@@ -166,21 +203,31 @@ export function ComposeForm() {
                     <FormControl>
                       <Switch
                         checked={field.value}
-                        onCheckedChange={field.onChange}
+                        onCheckedChange={(checked) => {
+                            field.onChange(checked);
+                            if (!checked) {
+                                setRecipientStatus(null);
+                            } else {
+                                // Re-trigger check if toggled back on
+                                const recipientEmail = form.getValues('recipient');
+                                if (recipientEmail && user?.email) {
+                                    handleRecipientBlur({ target: { value: recipientEmail } } as React.FocusEvent<HTMLInputElement>);
+                                }
+                            }
+                        }}
                       />
                     </FormControl>
                     <FormLabel>Encrypt Message</FormLabel>
                   </FormItem>
                 )}
               />
-              <Button type="button" variant="outline" size="icon">
+              <Button type="button" variant="outline" size="icon" disabled>
                 <Paperclip className="h-4 w-4" />
-                <span className="sr-only">Attach file</span>
+                <span className="sr-only">Attach file (coming soon)</span>
               </Button>
             </div>
-            <Button type="submit" disabled={isPending}>
-              <Send className="mr-2" />
-              Send Message
+            <Button type="submit" disabled={isPending || form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? 'Sending...' : <><Send className="mr-2" /> Send Message</>}
             </Button>
           </div>
         </form>

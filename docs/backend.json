@@ -19,11 +19,52 @@
           "description": "The user's display name."
         },
         "secretKey": {
-            "type": "string",
-            "description": "The user's secret encryption key."
+          "type": "string",
+          "description": "The user's secret encryption key."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the user profile was created."
         }
       },
       "required": ["uid", "email", "name", "secretKey"]
+    },
+    "Email": {
+      "title": "Email",
+      "description": "Represents an email message.",
+      "type": "object",
+      "properties": {
+        "sender": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" }
+          },
+          "required": ["name", "email"]
+        },
+        "recipient": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" }
+          },
+          "required": ["name", "email"]
+        },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "isRead": { "type": "boolean" },
+        "isEncrypted": { "type": "boolean" },
+        "attachment": {
+          "type": ["object", "null"],
+          "properties": {
+            "name": { "type": "string" },
+            "size": { "type": "string" }
+          }
+        }
+      },
+      "required": ["sender", "recipient", "subject", "body", "date", "isRead", "isEncrypted"]
     }
   },
   "auth": {
@@ -35,6 +76,12 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Stores user profile data."
+    },
+    "/emails/{emailId}": {
+      "schema": {
+        "$ref": "#/entities/Email"
+      },
+      "description": "Stores all email messages."
     }
   }
 }

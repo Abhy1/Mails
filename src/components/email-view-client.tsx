@@ -1,19 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import type { Email } from '@/lib/data';
-import { mockUser } from '@/lib/data';
-import { format } from 'date-fns';
+import { useState, useEffect } from 'react';
+import type { Email, UserProfile } from '@/lib/data';
+import { format, toDate } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
   Lock,
   Unlock,
   Paperclip,
-  KeyRound,
-  FileLock2,
-  AlertTriangle,
   Flame,
+  FileLock2,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -26,26 +23,63 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { simpleCipher } from '@/lib/utils';
+import { Skeleton } from './ui/skeleton';
 
 const MAX_ATTEMPTS = 3;
 
 export function EmailViewClient({ email }: { email: Email }) {
-  const [decrypted, setDecrypted] = useState(!email.isEncrypted);
+  const { user, loading: userLoading } = useUser();
+  const firestore = useFirestore();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [decryptedBody, setDecryptedBody] = useState('');
+  const [isDecrypted, setIsDecrypted] = useState(!email.isEncrypted);
   const [isDestroyed, setIsDestroyed] = useState(false);
   const [attempts, setAttempts] = useState(0);
-  const [secretKey, setSecretKey] = useState('');
+  const [secretKeyInput, setSecretKeyInput] = useState('');
   const [showBiometrics, setShowBiometrics] = useState(false);
   const [attachmentUnlocked, setAttachmentUnlocked] = useState(false);
   const { toast } = useToast();
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
-  const handleDecrypt = () => {
-    if (secretKey === mockUser.secretKey) {
-      setDecrypted(true);
-      toast({
-        title: 'Decryption Successful',
-        description: 'Email content is now visible.',
+  useEffect(() => {
+    if (user && !userProfile) {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      getDoc(userDocRef).then((docSnap) => {
+        if (docSnap.exists()) {
+          setUserProfile(docSnap.data() as UserProfile);
+        }
       });
+    }
+  }, [user, firestore, userProfile]);
+
+  useEffect(() => {
+    if (email && !email.isEncrypted) {
+      setDecryptedBody(email.body);
+      setIsDecrypted(true);
+    }
+  }, [email]);
+
+
+  const handleDecrypt = () => {
+    if (!userProfile) {
+      toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'User profile not loaded.' });
+      return;
+    }
+    if (secretKeyInput === userProfile.secretKey) {
+      try {
+        const plainText = simpleCipher(email.body, secretKeyInput);
+        setDecryptedBody(plainText);
+        setIsDecrypted(true);
+        toast({
+          title: 'Decryption Successful',
+          description: 'Email content is now visible.',
+        });
+      } catch (e) {
+         toast({ variant: 'destructive', title: 'Decryption Failed', description: 'This message may be corrupted.' });
+      }
     } else {
       const newAttempts = attempts + 1;
       setAttempts(newAttempts);
@@ -57,6 +91,7 @@ export function EmailViewClient({ email }: { email: Email }) {
 
       if (newAttempts >= MAX_ATTEMPTS) {
         setIsDestroyed(true);
+        // In a real app, you would also delete the document from Firestore.
         toast({
           variant: 'destructive',
           title: 'Email Destroyed',
@@ -75,14 +110,14 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          Enter the sender&apos;s secret key to unlock the message.
+          Enter your secret key to decrypt this message.
         </p>
         <div className="flex gap-2">
           <Input
             type="password"
-            placeholder="Enter secret key..."
-            value={secretKey}
-            onChange={(e) => setSecretKey(e.target.value)}
+            placeholder="Enter your secret key..."
+            value={secretKeyInput}
+            onChange={(e) => setSecretKeyInput(e.target.value)}
             className="flex-1"
           />
           <Button onClick={handleDecrypt}>
@@ -114,6 +149,9 @@ export function EmailViewClient({ email }: { email: Email }) {
     return <DestroyedView />;
   }
 
+  // Convert Firestore Timestamp to Date if necessary
+  const displayDate = email.date ? (email.date as any).toDate ? (email.date as any).toDate() : new Date(email.date) : new Date();
+
   return (
     <>
       <div className="p-6 border-b flex items-center gap-4">
@@ -126,7 +164,7 @@ export function EmailViewClient({ email }: { email: Email }) {
             />
           )}
           <AvatarFallback>
-            {email.sender.name.charAt(0)}
+            {email.sender.name.charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
         <div className="flex-1">
@@ -136,12 +174,16 @@ export function EmailViewClient({ email }: { email: Email }) {
           </p>
         </div>
         <div className="text-right text-sm text-muted-foreground">
-          <p>{format(new Date(email.date), 'PPpp')}</p>
+          <p>{format(displayDate, 'PPpp')}</p>
         </div>
       </div>
-      {decrypted ? (
-        <div className="flex-1 p-6 prose max-w-none">
-          <p>{email.body}</p>
+      {(userLoading || (!userProfile && email.isEncrypted)) ? (
+        <div className="p-6">
+            <Skeleton className="h-24 w-full" />
+        </div>
+      ) : isDecrypted ? (
+        <div className="flex-1 p-6 prose max-w-none dark:prose-invert">
+          <p>{decryptedBody}</p>
           {email.attachment && (
             <div className="mt-8 border-t pt-4">
               <h3 className="font-semibold mb-2">Attachment</h3>

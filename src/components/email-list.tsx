@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, toDate } from 'date-fns';
 import { Lock, Mail, MailOpen } from 'lucide-react';
 import type { Email } from '@/lib/data';
 import { cn } from '@/lib/utils';
@@ -13,15 +13,22 @@ type EmailListProps = {
 };
 
 export function EmailList({ emails }: EmailListProps) {
+    if (emails.length === 0) {
+        return <div className="text-center text-muted-foreground p-8">No emails here.</div>
+    }
+
   return (
     <div className="divide-y">
       <AnimatePresence>
-        {emails.map((email, i) => (
+        {emails.map((email, i) => {
+            const emailDate = email.date ? (email.date as any).toDate ? (email.date as any).toDate() : new Date(email.date) : new Date();
+            return (
           <motion.div
             key={email.id}
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
+            layout
           >
             <Link
               href={`/dashboard/view/${email.id}`}
@@ -52,7 +59,7 @@ export function EmailList({ emails }: EmailListProps) {
                       <Lock className="w-3 h-3 text-amber-500" />
                     )}
                     <span>
-                      {formatDistanceToNow(new Date(email.date), {
+                      {formatDistanceToNow(emailDate, {
                         addSuffix: true,
                       })}
                     </span>
@@ -60,7 +67,7 @@ export function EmailList({ emails }: EmailListProps) {
                 </div>
                 <p className="font-medium truncate">{email.subject}</p>
                 <p className="text-sm text-muted-foreground truncate">
-                  {email.body}
+                  {email.isEncrypted ? 'This message is encrypted' : email.body}
                 </p>
                 {email.attachment && (
                   <Badge variant="secondary" className="mt-2">
@@ -70,7 +77,7 @@ export function EmailList({ emails }: EmailListProps) {
               </div>
             </Link>
           </motion.div>
-        ))}
+        )})}
       </AnimatePresence>
     </div>
   );
