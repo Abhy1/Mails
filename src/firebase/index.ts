@@ -25,11 +25,11 @@ const firebaseConfig = {
 
 
 // Initialize Firebase
-if (getApps().length === 0) {
+if (getApps().length === 0 && firebaseConfig.apiKey) {
     firebaseApp = initializeApp(firebaseConfig);
-  } else {
+} else {
     firebaseApp = getApp();
-  }
+}
   
 auth = getAuth(firebaseApp);
 firestore = getFirestore(firebaseApp);
