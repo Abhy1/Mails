@@ -11,25 +11,34 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
 import type { UserProfile } from '@/lib/data';
 
-// Initialize Firebase Admin SDK
-if (!getApps().length) {
-  // To keep client-side code clean, we will not expose the service account key.
-  // In a real production environment, this should be handled securely (e.g., using environment variables or Google Secret Manager).
-  // For this project, we rely on Application Default Credentials when deployed to Firebase/GCP.
-  try {
-    initializeApp({
-      credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!))
-    });
-  } catch (e) {
-    console.log("Could not initialize Firebase Admin SDK. Application Default Credentials will be used.");
-    initializeApp();
+// Helper to initialize Firebase Admin SDK safely
+function getAdminApp(): App {
+  if (getApps().length > 0) {
+    return getApps()[0];
+  }
+
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  if (serviceAccount) {
+    try {
+      return initializeApp({
+        credential: cert(JSON.parse(serviceAccount)),
+      });
+    } catch (e) {
+      console.error('Error initializing Firebase Admin SDK with service account:', e);
+      // Fallback to default credentials if parsing fails
+      return initializeApp();
+    }
+  } else {
+    console.log("No FIREBASE_SERVICE_ACCOUNT_KEY found. Using Application Default Credentials.");
+    return initializeApp();
   }
 }
 
-const db = getFirestore();
+
+const db = getFirestore(getAdminApp());
 
 const RecipientKeyRetrievalInputSchema = z.object({
   recipientEmail: z.string().email().describe('The email address of the recipient.'),
@@ -51,7 +60,15 @@ async function findUserByEmail(email: string): Promise<UserProfile | null> {
     return null;
   }
   const userDoc = snapshot.docs[0];
-  return { id: userDoc.id, ...userDoc.data() } as UserProfile;
+  // Make sure to include the document ID
+  const data = userDoc.data();
+  return {
+    uid: userDoc.id, // Use doc id as uid
+    name: data.name,
+    email: data.email,
+    secretKey: data.secretKey,
+    createdAt: data.createdAt,
+  } as UserProfile;
 }
 
 export async function recipientKeyRetrieval(input: RecipientKeyRetrievalInput): Promise<RecipientKeyRetrievalOutput> {
