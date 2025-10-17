@@ -31,12 +31,18 @@ export function useFirebaseApp() {
 
 export function useAuth() {
   const context = useFirebase();
-  return context?.auth ?? null;
+  if (!context || !context.auth) {
+    throw new Error('Auth not initialized. Make sure you are within a FirebaseProvider.');
+  }
+  return context.auth;
 }
 
 export function useFirestore() {
   const context = useFirebase();
-  return context?.firestore ?? null;
+  if (!context || !context.firestore) {
+    throw new Error('Firestore not initialized. Make sure you are within a FirebaseProvider.');
+  }
+  return context.firestore;
 }
 
 
