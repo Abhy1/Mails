@@ -4,11 +4,7 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import {
-  AnimatePresence,
-  motion,
-  type Variants,
-} from 'framer-motion';
+import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -18,6 +14,7 @@ import {
   KeyRound,
   Mail,
   Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,9 +28,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { BiometricScanner } from '@/components/biometric-scanner';
-import { mockUser } from '@/lib/data';
+import { useAuth, useFirestore } from '@/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
 
 const formSchema = z.object({
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z
     .string()
@@ -45,20 +45,25 @@ type Step = 'details' | 'key' | 'biometrics' | 'complete';
 const stepOrder: Step[] = ['details', 'key', 'biometrics', 'complete'];
 const totalSteps = stepOrder.length - 1;
 
+// Simple key generation for demonstration. Replace with a secure method.
+const generateSimpleKey = () => 'secret-' + Math.random().toString(36).slice(2);
+
 export function SignupForm() {
   const [step, setStep] = useState<Step>('details');
   const [secretKey, setSecretKey] = useState('');
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
+  const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { name: '', email: '', password: '' },
   });
 
   const generateKey = () => {
-    // In a real app, use a robust crypto library
-    setSecretKey(mockUser.secretKey);
+    const newKey = generateSimpleKey();
+    setSecretKey(newKey);
     toast({
       title: 'Secret Key Generated!',
       description: 'Your unique secret key has been created.',
@@ -91,17 +96,60 @@ export function SignupForm() {
     }
   };
 
-  const onComplete = () => {
-    toast({
-      title: 'Setup Complete!',
-      description: 'Welcome to CryptMail. Redirecting to your dashboard...',
-    });
-    router.push('/dashboard');
+  const onComplete = async () => {
+    const values = form.getValues();
+    if (!secretKey) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Please generate a secret key before completing setup.',
+      });
+      return;
+    }
+
+    form.control.register('name' as any); // To be removed
+    
+    try {
+      // 1. Create user in Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        values.email,
+        values.password
+      );
+      const user = userCredential.user;
+
+      // 2. Store user profile in Firestore
+      const userProfile = {
+        uid: user.uid,
+        name: values.name,
+        email: values.email,
+        secretKey: secretKey,
+      };
+      await setDoc(doc(firestore, 'users', user.uid), userProfile);
+
+      toast({
+        title: 'Setup Complete!',
+        description: 'Welcome to CryptMail. Redirecting to your dashboard...',
+      });
+      router.push('/dashboard');
+    } catch (error: any) {
+      console.error('Signup failed:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Signup Failed',
+        description:
+          error.code === 'auth/email-already-in-use'
+            ? 'This email is already registered.'
+            : 'An error occurred. Please try again.',
+      });
+       // If signup fails, go back to the details step to allow user to correct info
+      setStep('details');
+    }
   };
 
   const currentStepIndex = stepOrder.indexOf(step);
   const progressValue = ((currentStepIndex + 1) / totalSteps) * 100;
-  
+
   const formVariants: Variants = {
     hidden: { opacity: 0, x: 50 },
     visible: { opacity: 1, x: 0 },
@@ -125,6 +173,22 @@ export function SignupForm() {
             {step === 'details' && (
               <Form {...form}>
                 <form className="space-y-6">
+                   <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Full Name</FormLabel>
+                        <div className="relative">
+                          <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                          <FormControl>
+                            <Input placeholder="Alex Doe" {...field} className="pl-10" />
+                          </FormControl>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={form.control}
                     name="email"
@@ -132,9 +196,13 @@ export function SignupForm() {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                          <Mail className="absolute left-3 top-1/2 -translate-y-1-2 h-5 w-5 text-muted-foreground" />
                           <FormControl>
-                            <Input placeholder="you@example.com" {...field} className="pl-10" />
+                            <Input
+                              placeholder="you@example.com"
+                              {...field}
+                              className="pl-10"
+                            />
                           </FormControl>
                         </div>
                         <FormMessage />
@@ -207,37 +275,47 @@ export function SignupForm() {
                 <BiometricScanner onComplete={() => onNextStep()} />
               </div>
             )}
-            
+
             {step === 'complete' && (
-                <div className="text-center space-y-4 flex flex-col items-center">
-                    <h3 className="font-headline text-2xl font-bold">
-                    You&apos;re All Set!
-                    </h3>
-                    <p className="text-muted-foreground">
-                    Your CryptMail account is ready.
-                    </p>
-                    <Button onClick={onComplete} className="w-full max-w-xs" size="lg">
-                        Go to Dashboard
-                    </Button>
-                </div>
+              <div className="text-center space-y-4 flex flex-col items-center">
+                <h3 className="font-headline text-2xl font-bold">
+                  You&apos;re All Set!
+                </h3>
+                <p className="text-muted-foreground">
+                  Your CryptMail account is ready.
+                </p>
+                <Button
+                  onClick={onComplete}
+                  className="w-full max-w-xs"
+                  size="lg"
+                  disabled={form.formState.isSubmitting}
+                >
+                  {form.formState.isSubmitting ? 'Finalizing...' : 'Go to Dashboard'}
+                </Button>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {step !== 'complete' && <div className="flex justify-between">
-        <Button
-          variant="outline"
-          onClick={onPrevStep}
-          disabled={currentStepIndex === 0}
-        >
-          <ArrowLeft className="mr-2" />
-          Back
-        </Button>
-        <Button onClick={onNextStep} disabled={step === 'key' && !secretKey}>
-          Next <ArrowRight className="ml-2" />
-        </Button>
-      </div>}
+      {step !== 'complete' && (
+        <div className="flex justify-between">
+          <Button
+            variant="outline"
+            onClick={onPrevStep}
+            disabled={currentStepIndex === 0 || form.formState.isSubmitting}
+          >
+            <ArrowLeft className="mr-2" />
+            Back
+          </Button>
+          <Button
+            onClick={onNextStep}
+            disabled={(step === 'key' && !secretKey) || form.formState.isSubmitting}
+          >
+            Next <ArrowRight className="ml-2" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

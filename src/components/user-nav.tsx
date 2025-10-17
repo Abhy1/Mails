@@ -11,12 +11,66 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { mockUser } from '@/lib/data';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { ChevronRight, LogOut, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useUser, useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { Skeleton } from './ui/skeleton';
+import { doc, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useEffect, useState } from 'react';
+import type { UserProfile } from '@/lib/data';
 
 export function UserNav() {
+  const { user, loading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      getDoc(userDocRef).then((docSnap) => {
+        if (docSnap.exists()) {
+          setUserProfile(docSnap.data() as UserProfile);
+        }
+      });
+    } else {
+      setUserProfile(null);
+    }
+  }, [user, firestore]);
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push('/login');
+  };
+
+  if (loading) {
+    return (
+      <div className="p-2">
+        <div className="flex items-center gap-3 p-2">
+          <Skeleton className="h-8 w-8 rounded-full" />
+          <div className="flex flex-col gap-1">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !userProfile) {
+    return (
+      <div className="p-2">
+        <Button asChild className="w-full">
+          <Link href="/login">Log In</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-2">
@@ -31,37 +85,37 @@ export function UserNav() {
                 {userAvatar && (
                   <AvatarImage
                     src={userAvatar.imageUrl}
-                    alt={mockUser.name}
+                    alt={userProfile.name}
                     data-ai-hint={userAvatar.imageHint}
                   />
                 )}
                 <AvatarFallback>
-                  {mockUser.name
+                  {userProfile.name
                     .split(' ')
                     .map((n) => n[0])
                     .join('')}
                 </AvatarFallback>
               </Avatar>
-              <div className="text-left">
-                <p className="text-sm font-medium text-sidebar-foreground">
-                  {mockUser.name}
+              <div className="text-left overflow-hidden">
+                <p className="text-sm font-medium text-sidebar-foreground truncate">
+                  {userProfile.name}
                 </p>
-                <p className="text-xs text-sidebar-foreground/70">
-                  {mockUser.email}
+                <p className="text-xs text-sidebar-foreground/70 truncate">
+                  {userProfile.email}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-sidebar-foreground/70" />
+            <ChevronRight className="h-4 w-4 text-sidebar-foreground/70 flex-shrink-0" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-sm font-medium leading-none">
-                {mockUser.name}
+                {userProfile.name}
               </p>
               <p className="text-xs leading-none text-muted-foreground">
-                {mockUser.email}
+                {userProfile.email}
               </p>
             </div>
           </DropdownMenuLabel>
@@ -69,17 +123,15 @@ export function UserNav() {
           <DropdownMenuGroup>
             <DropdownMenuItem asChild>
               <Link href="/dashboard/settings">
-                <LogOut className="mr-2 h-4 w-4" />
+                <UserIcon className="mr-2 h-4 w-4" />
                 <span>Settings</span>
               </Link>
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/login">
-              <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
-            </Link>
+          <DropdownMenuItem onClick={handleLogout}>
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Log out</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

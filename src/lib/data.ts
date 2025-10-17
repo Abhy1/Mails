@@ -19,13 +19,16 @@ export type Email = {
   };
 };
 
-export type User = {
+export type UserProfile = {
+  uid: string;
   name: string;
   email: string;
   secretKey: string;
 };
 
-export const mockUser: User = {
+// This mockUser is now only for fallbacks or testing, not primary data source.
+export const mockUser: UserProfile = {
+  uid: 'mock-user-id',
   name: 'Alex Doe',
   email: 'alex.doe@example.com',
   secretKey: 'cRyPt0-k3Y-f0R-aL3X-d03-2024!',
