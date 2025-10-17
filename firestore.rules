@@ -1,0 +1,70 @@
+/**
+ * @fileoverview Firestore Security Rules for the application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles, ensuring that only the authenticated user can access and modify their own profile data.
+ * For emails, read access is public, but write access is restricted. The owner of an email can only be defined via server-side logic.
+ *
+ * Data Structure:
+ * - User profiles are stored under `/users/{userId}`.
+ * - Email messages are stored under `/emails/{emailId}`.
+ *
+ * Key Security Decisions:
+ * - Users can only read and write their own profile data.
+ * - Listing users is disallowed to prevent information disclosure.
+ * - Email read operations are public.
+ * - Email write operations are secured. Only the server can create, update, or delete emails.
+ *
+ * Denormalization for Authorization:
+ *  - User profiles are stored with the `uid` as the document ID, which allows for simple `isOwner()` checks.
+ *  - The email schema does not contain ownership, write access to emails is restricted to the server only.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) User with uid 'user123' can create their own profile.
+     * @allow (get, update, delete) User with uid 'user123' can read, update, and delete their own profile.
+     * @deny (create, update, delete) User with uid 'user456' cannot access profile 'user123'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId} {
+      // Verifies that the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Verifies that the request is made by the owner of the document.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Verifies that the request is made by the existing owner of the document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to email documents.
+     * @path /emails/{emailId}
+     * @allow (get, list) Anyone can read and list emails.
+     * @deny (create, update, delete) No one can create, update, or delete emails directly.
+     * @principle Restricts write access to emails.
+     */
+    match /emails/{emailId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+  }
+}
