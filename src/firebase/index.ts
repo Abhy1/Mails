@@ -1,6 +1,6 @@
 'use client';
 
-import { initializeApp, getApp, getApps, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
@@ -24,15 +24,24 @@ const firebaseConfig = {
 };
 
 
-// Initialize Firebase
-if (getApps().length === 0 && firebaseConfig.apiKey) {
-    firebaseApp = initializeApp(firebaseConfig);
-} else {
-    firebaseApp = getApp();
+// Initialize Firebase only on the client side, and only if it hasn't been initialized yet.
+// This is a more robust way to handle initialization in Next.js
+if (typeof window !== 'undefined' && getApps().length === 0) {
+    if (!firebaseConfig.apiKey) {
+        console.error("Firebase API Key is missing. Please check your .env file.");
+    } else {
+        firebaseApp = initializeApp(firebaseConfig);
+    }
+} else if (getApps().length > 0) {
+    firebaseApp = getApps()[0];
 }
-  
-auth = getAuth(firebaseApp);
-firestore = getFirestore(firebaseApp);
+
+// Ensure auth and firestore are initialized only if firebaseApp exists
+// @ts-ignore
+if (firebaseApp) {
+    auth = getAuth(firebaseApp);
+    firestore = getFirestore(firebaseApp);
+}
 
 
 // Export the initialized instances
