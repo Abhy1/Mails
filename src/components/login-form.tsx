@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { KeyRound, Mail } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useState } from 'react';
 
 const formSchema = z.object({
   email: z.string().email({
@@ -32,6 +33,7 @@ export function LoginForm() {
   const { toast } = useToast();
   const router = useRouter();
   const auth = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -42,6 +44,7 @@ export function LoginForm() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       toast({
@@ -59,6 +62,8 @@ export function LoginForm() {
             ? 'Incorrect email or password.'
             : 'An error occurred. Please try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -113,9 +118,9 @@ export function LoginForm() {
           type="submit"
           className="w-full font-bold"
           size="lg"
-          disabled={form.formState.isSubmitting}
+          disabled={isSubmitting}
         >
-          {form.formState.isSubmitting ? 'Logging In...' : 'Log In'}
+          {isSubmitting ? 'Logging In...' : 'Log In'}
         </Button>
       </form>
     </Form>

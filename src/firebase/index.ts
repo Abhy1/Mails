@@ -1,6 +1,7 @@
-
+// IMPORTANT: This file is client-side only. Do not import it into server-side code.
 'use client';
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
@@ -20,20 +21,32 @@ export const firebaseConfig = {
 };
 
 // Initialize Firebase for client-side
+// This function ensures that Firebase is initialized only once.
 function getClientFirebaseApp(): FirebaseApp {
-    if (getApps().length) {
-        return getApp();
-    }
-    
-    const app = initializeApp(firebaseConfig);
-    return app;
+  if (getApps().length > 0) {
+    return getApp();
+  }
+
+  const app = initializeApp(firebaseConfig);
+  return app;
 }
 
+let auth: Auth | null = null;
+let firestore: Firestore | null = null;
+let firebaseApp: FirebaseApp | null = null;
+
 // Getter functions for client-side services
+// These functions ensure that services are created only once and only on the client.
 export function getClientAuth(): Auth {
-    return getAuth(getClientFirebaseApp());
+  if (!auth) {
+    auth = getAuth(getClientFirebaseApp());
+  }
+  return auth;
 }
 
 export function getClientFirestore(): Firestore {
-    return getFirestore(getClientFirebaseApp());
+  if (!firestore) {
+    firestore = getFirestore(getClientFirebaseApp());
+  }
+  return firestore;
 }

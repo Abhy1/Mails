@@ -17,38 +17,23 @@ import { useUser, useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { Skeleton } from './ui/skeleton';
-import { doc, getDoc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
-import { useEffect, useState } from 'react';
-import type { UserProfile } from '@/lib/data';
+import { useUserProfile } from '@/hooks/use-user-profile';
 
 export function UserNav() {
-  const { user, loading } = useUser();
+  const { user, loading: userLoading } = useUser();
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-
-  useEffect(() => {
-    if (user) {
-      const userDocRef = doc(firestore, 'users', user.uid);
-      getDoc(userDocRef).then((docSnap) => {
-        if (docSnap.exists()) {
-          setUserProfile(docSnap.data() as UserProfile);
-        }
-      });
-    } else {
-      setUserProfile(null);
-    }
-  }, [user, firestore]);
+  const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
+  
+  const isLoading = userLoading || profileLoading;
 
   const handleLogout = async () => {
     await signOut(auth);
     router.push('/login');
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="p-2">
         <div className="flex items-center gap-3 p-2">

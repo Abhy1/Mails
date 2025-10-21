@@ -1,69 +1,62 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ScanFace, CheckCircle2, XCircle, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 type ScanStatus = 'idle' | 'scanning' | 'success' | 'failure';
 
 export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
   const [status, setStatus] = useState<ScanStatus>('idle');
   const [attempts, setAttempts] = useState(0);
-  const [hasCameraPermission, setHasCameraPermission] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    const getCameraPermission = async () => {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        console.error('Camera API not supported');
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Not Supported',
-          description:
-            'Your browser does not support camera access for this feature.',
-        });
-        return;
+  const getCameraPermission = useCallback(async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      console.error('Camera API not supported');
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Not Supported',
+        description: 'Your browser does not support camera access for this feature.',
+      });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setHasCameraPermission(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
       }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-        });
-        setHasCameraPermission(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description:
-            'Please enable camera permissions in your browser settings.',
-        });
-      }
-    };
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings.',
+      });
+    }
+  }, [toast]);
 
+  useEffect(() => {
     getCameraPermission();
 
     return () => {
-      // Clean up and stop the camera stream when component unmounts
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [toast]);
+  }, [getCameraPermission]);
 
   useEffect(() => {
     if (status === 'scanning') {
       const timer = setTimeout(() => {
-        // Simulate a 10% chance of failure for demo purposes
         if (Math.random() < 0.1 && attempts < 1) {
           setStatus('failure');
           setAttempts(attempts + 1);
@@ -89,8 +82,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
       toast({
         variant: 'destructive',
         title: 'Cannot Scan',
-        description:
-          'Camera permission is required. Please enable it and try again.',
+        description: 'Camera permission is required. Please enable it and try again.',
       });
       return;
     }
@@ -101,42 +93,21 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
     setStatus('scanning');
   };
 
-  const getStatusContent = () => {
+  const StatusIcon = () => {
     switch (status) {
-      case 'scanning':
-        return (
-          <div className="flex flex-col items-center justify-center text-center">
-            <p className="font-semibold text-primary mb-2">Scanning...</p>
-            <p className="text-sm text-muted-foreground">
-              Please hold still and look at the camera.
-            </p>
-          </div>
-        );
-      case 'success':
-        return (
-          <div className="flex flex-col items-center justify-center text-center">
-            <CheckCircle2 className="h-10 w-10 text-green-500 mb-2" />
-            <p className="font-semibold text-green-500">Scan Successful</p>
-          </div>
-        );
-      case 'failure':
-        return (
-          <div className="flex flex-col items-center justify-center text-center">
-            <XCircle className="h-10 w-10 text-destructive mb-2" />
-            <p className="font-semibold text-destructive">Scan Failed</p>
-            <p className="text-sm text-muted-foreground">Please try again.</p>
-          </div>
-        );
-      default:
-        return (
-          <div className="flex flex-col items-center justify-center text-center">
-            <ScanFace className="h-10 w-10 text-muted-foreground mb-2" />
-            <p className="font-semibold">Ready to Scan</p>
-            <p className="text-sm text-muted-foreground">
-              Center your face in the frame.
-            </p>
-          </div>
-        );
+      case 'scanning': return <p className="font-semibold text-primary mb-2">Scanning...</p>;
+      case 'success': return <CheckCircle2 className="h-10 w-10 text-green-500 mb-2" />;
+      case 'failure': return <XCircle className="h-10 w-10 text-destructive mb-2" />;
+      default: return <ScanFace className="h-10 w-10 text-muted-foreground mb-2" />;
+    }
+  };
+
+  const StatusText = () => {
+     switch (status) {
+      case 'scanning': return <p className="text-sm text-muted-foreground">Please hold still and look at the camera.</p>;
+      case 'success': return <p className="font-semibold text-green-500">Scan Successful</p>;
+      case 'failure': return <p className="font-semibold text-destructive">Scan Failed</p>;
+      default: return <p className="font-semibold">Ready to Scan</p>;
     }
   };
 
@@ -145,18 +116,16 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
       <div className="relative w-64 h-48 flex items-center justify-center overflow-hidden rounded-lg border bg-secondary">
         <video
           ref={videoRef}
-          className="w-full h-full object-cover scale-x-[-1]" // mirror the video
+          className="w-full h-full object-cover scale-x-[-1]"
           autoPlay
           playsInline
           muted
         />
-        {!hasCameraPermission && status === 'idle' && (
+        {hasCameraPermission === false && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 text-center p-4">
             <VideoOff className="h-10 w-10 text-destructive mb-2" />
             <p className="font-semibold text-destructive">Camera Disabled</p>
-            <p className="text-sm text-muted-foreground">
-              Enable camera access to proceed.
-            </p>
+            <p className="text-sm text-muted-foreground">Enable camera access to proceed.</p>
           </div>
         )}
         <AnimatePresence>
@@ -165,29 +134,22 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
               className="absolute inset-0 border-4 border-primary rounded-lg"
               initial={{ opacity: 0.5 }}
               animate={{ opacity: 1 }}
-              transition={{
-                duration: 0.5,
-                repeat: Infinity,
-                repeatType: 'reverse',
-              }}
+              transition={{ duration: 0.5, repeat: Infinity, repeatType: 'reverse' }}
             >
               <motion.div
                 className="absolute top-0 left-0 w-full h-1 bg-accent"
                 initial={{ y: 0 }}
                 animate={{ y: '12rem' }}
-                transition={{
-                  duration: 2.5,
-                  repeat: Infinity,
-                  repeatType: 'loop',
-                  ease: 'linear',
-                }}
+                transition={{ duration: 2.5, repeat: Infinity, repeatType: 'loop', ease: 'linear' }}
               />
             </motion.div>
           )}
         </AnimatePresence>
         {status !== 'idle' && status !== 'scanning' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/80">
-            {getStatusContent()}
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 text-center">
+            <StatusIcon />
+            <StatusText />
+            {status === 'failure' && <p className="text-sm text-muted-foreground">Please try again.</p>}
           </div>
         )}
       </div>

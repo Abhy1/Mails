@@ -1,17 +1,16 @@
-
 'use client';
 
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { getClientAuth, getClientFirestore } from '@/firebase';
 import { getApp } from 'firebase/app';
 
 interface FirebaseContextType {
-  firebaseApp: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
+  firebaseApp: FirebaseApp;
 }
 
 const FirebaseContext = createContext<FirebaseContextType | null>(null);
@@ -24,49 +23,35 @@ export function useFirebase() {
   return context;
 }
 
-export function useFirebaseApp() {
-  return useFirebase().firebaseApp;
-}
-
 export function useAuth() {
-  const { auth } = useFirebase();
-  if (!auth) {
-    // This check is mostly for safety; with the new setup, it shouldn't be hit.
-    throw new Error('Auth not initialized. Make sure you are within a FirebaseProvider.');
-  }
-  return auth;
+  return useFirebase().auth;
 }
 
 export function useFirestore() {
-  const { firestore } = useFirebase();
-  if (!firestore) {
-    // This check is mostly for safety; with the new setup, it shouldn't be hit.
-    throw new Error('Firestore not initialized. Make sure you are within a FirebaseProvider.');
+  return useFirebase().firestore;
+}
+
+export function FirebaseProvider({ children }: { children: React.ReactNode }) {
+  // Use state to hold the initialized services
+  const [services, setServices] = useState<FirebaseContextType | null>(null);
+
+  useEffect(() => {
+    // Initialize services on the client side
+    const auth = getClientAuth();
+    const firestore = getClientFirestore();
+    const firebaseApp = getApp();
+
+    setServices({ auth, firestore, firebaseApp });
+  }, []);
+
+  // Render a loading state or null until services are initialized
+  if (!services) {
+    return null; // Or a loading spinner
   }
-  return firestore;
-}
 
-interface FirebaseProviderProps {
-  children: React.ReactNode;
-}
-
-export function FirebaseProvider({ children }: FirebaseProviderProps) {
-  // These functions will now reliably return the initialized services.
-  const auth = getClientAuth();
-  const firestore = getClientFirestore();
-  const firebaseApp = getApp();
-
-  const value = useMemo(
-    () => ({
-      firebaseApp,
-      auth,
-      firestore,
-    }),
-    [auth, firestore, firebaseApp]
-  );
-
+  // Once initialized, provide the services to the rest of the app
   return (
-    <FirebaseContext.Provider value={value}>
+    <FirebaseContext.Provider value={services}>
       {children}
     </FirebaseContext.Provider>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { Email, UserProfile } from '@/lib/data';
+import type { Email } from '@/lib/data';
 import { format, toDate } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -23,17 +23,16 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser } from '@/firebase';
 import { simpleCipher } from '@/lib/utils';
 import { Skeleton } from './ui/skeleton';
+import { useUserProfile } from '@/hooks/use-user-profile';
 
 const MAX_ATTEMPTS = 3;
 
 export function EmailViewClient({ email }: { email: Email }) {
   const { user, loading: userLoading } = useUser();
-  const firestore = useFirestore();
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
   const [decryptedBody, setDecryptedBody] = useState('');
   const [isDecrypted, setIsDecrypted] = useState(!email.isEncrypted);
   const [isDestroyed, setIsDestroyed] = useState(false);
@@ -44,16 +43,7 @@ export function EmailViewClient({ email }: { email: Email }) {
   const { toast } = useToast();
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
-  useEffect(() => {
-    if (user && !userProfile) {
-      const userDocRef = doc(firestore, 'users', user.uid);
-      getDoc(userDocRef).then((docSnap) => {
-        if (docSnap.exists()) {
-          setUserProfile(docSnap.data() as UserProfile);
-        }
-      });
-    }
-  }, [user, firestore, userProfile]);
+  const isLoading = userLoading || (email.isEncrypted && profileLoading);
 
   useEffect(() => {
     if (email && !email.isEncrypted) {
@@ -64,8 +54,8 @@ export function EmailViewClient({ email }: { email: Email }) {
 
 
   const handleDecrypt = () => {
-    if (!userProfile) {
-      toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'User profile not loaded.' });
+    if (!userProfile?.secretKey) {
+      toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'Your secret key is not available.' });
       return;
     }
     if (secretKeyInput === userProfile.secretKey) {
@@ -177,9 +167,11 @@ export function EmailViewClient({ email }: { email: Email }) {
           <p>{format(displayDate, 'PPpp')}</p>
         </div>
       </div>
-      {(userLoading || (!userProfile && email.isEncrypted)) ? (
-        <div className="p-6">
+      {isLoading ? (
+        <div className="p-6 space-y-4">
+            <Skeleton className="h-8 w-1/4" />
             <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-8 w-1/2" />
         </div>
       ) : isDecrypted ? (
         <div className="flex-1 p-6 prose max-w-none dark:prose-invert">

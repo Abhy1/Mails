@@ -21,19 +21,21 @@ function getAdminApp(): App {
   }
 
   const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (serviceAccount) {
-    try {
-      return initializeApp({
-        credential: cert(JSON.parse(serviceAccount)),
-      });
-    } catch (e) {
-      console.error('Error initializing Firebase Admin SDK with service account:', e);
-      // Fallback to default credentials if parsing fails
-      return initializeApp();
-    }
-  } else {
-    console.log("No FIREBASE_SERVICE_ACCOUNT_KEY found. Using Application Default Credentials.");
+  if (!serviceAccount) {
+    console.warn(
+      "Firebase Admin Service Account not found in environment variables. Using Application Default Credentials. This might not work in all environments."
+    );
     return initializeApp();
+  }
+
+  try {
+    const serviceAccountJson = JSON.parse(serviceAccount);
+    return initializeApp({
+      credential: cert(serviceAccountJson),
+    });
+  } catch (e: any) {
+    console.error('Error initializing Firebase Admin SDK with service account:', e.message);
+    throw new Error('Failed to initialize Firebase Admin SDK. Please check your FIREBASE_SERVICE_ACCOUNT_KEY.');
   }
 }
 
@@ -60,10 +62,9 @@ async function findUserByEmail(email: string): Promise<UserProfile | null> {
     return null;
   }
   const userDoc = snapshot.docs[0];
-  // Make sure to include the document ID
   const data = userDoc.data();
   return {
-    uid: userDoc.id, // Use doc id as uid
+    uid: userDoc.id,
     name: data.name,
     email: data.email,
     secretKey: data.secretKey,
@@ -77,14 +78,14 @@ export async function recipientKeyRetrieval(input: RecipientKeyRetrievalInput): 
 
 const prompt = ai.definePrompt({
   name: 'recipientKeyRetrievalPrompt',
-  input: { schema: z.object({ recipientProfile: RecipientKeyRetrievalOutputSchema.shape.recipientProfile, hasKey: z.boolean() }) },
+  input: { schema: z.object({ hasKey: z.boolean(), recipientProfile: RecipientKeyRetrievalOutputSchema.shape.recipientProfile.optional() }) },
   output: { schema: z.object({ prompt: RecipientKeyRetrievalOutputSchema.shape.prompt }) },
   prompt: `You are a helpful assistant for a secure email app called CryptMail.
   
   A user is trying to send an encrypted email. You need to generate a friendly message for them based on whether the recipient has a CryptMail account (and thus an encryption key).
   
   {{#if hasKey}}
-  The user '{{recipientProfile.name}}' ({{recipientProfile.email}}) has a key. This is just for your information. Do not generate a prompt. The prompt should be an empty string.
+  The user '{{recipientProfile.name}}' ({{recipientProfile.email}}) has a key. The email will be encrypted. Do not generate a prompt. The prompt should be an empty string.
   {{else}}
   The recipient does not seem to have a CryptMail account.
   Generate a helpful and concise prompt for the sender.
@@ -111,7 +112,7 @@ const recipientKeyRetrievalFlow = ai.defineFlow(
         recipientProfile,
       };
     } else {
-      const { output } = await prompt({ hasKey: false, recipientProfile: null });
+      const { output } = await prompt({ hasKey: false });
       return {
         hasKey: false,
         prompt: output?.prompt ?? "The recipient doesn't have an encryption key. Would you like to send an unencrypted email or invite them to join?",

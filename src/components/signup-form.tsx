@@ -45,12 +45,12 @@ type Step = 'details' | 'key' | 'biometrics' | 'complete';
 const stepOrder: Step[] = ['details', 'key', 'biometrics', 'complete'];
 const totalSteps = stepOrder.length - 1;
 
-// Simple key generation for demonstration. Replace with a secure method.
 const generateSimpleKey = () => 'secret-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
 
 export function SignupForm() {
   const [step, setStep] = useState<Step>('details');
   const [secretKey, setSecretKey] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
@@ -80,15 +80,13 @@ export function SignupForm() {
   };
 
   const onNextStep = async () => {
+    const currentStepIndex = stepOrder.indexOf(step);
     if (step === 'details') {
       const isValid = await form.trigger();
       if (!isValid) return;
+      if (!secretKey) generateKey();
     }
-    const currentStepIndex = stepOrder.indexOf(step);
     if (currentStepIndex < totalSteps) {
-      if (step === 'details' && !secretKey) {
-        generateKey();
-      }
       setStep(stepOrder[currentStepIndex + 1]);
     }
   };
@@ -101,6 +99,7 @@ export function SignupForm() {
   };
 
   const onComplete = async () => {
+    setIsSubmitting(true);
     const values = form.getValues();
     if (!secretKey) {
       toast({
@@ -108,11 +107,11 @@ export function SignupForm() {
         title: 'Error',
         description: 'Please generate a secret key before completing setup.',
       });
+      setIsSubmitting(false);
       return;
     }
     
     try {
-      // 1. Create user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         values.email,
@@ -120,10 +119,8 @@ export function SignupForm() {
       );
       const user = userCredential.user;
 
-      // 2. Update Auth profile display name
       await updateProfile(user, { displayName: values.name });
 
-      // 3. Store user profile in Firestore
       const userProfile = {
         uid: user.uid,
         name: values.name,
@@ -148,8 +145,9 @@ export function SignupForm() {
             ? 'This email is already registered.'
             : error.message || 'An unexpected error occurred. Please try again.',
       });
-       // If signup fails, go back to the details step to allow user to correct info
       setStep('details');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -174,7 +172,7 @@ export function SignupForm() {
             animate="visible"
             exit="exit"
             transition={{ duration: 0.3 }}
-            className="w-full"
+            className="w-full absolute"
           >
             {step === 'details' && (
               <Form {...form}>
@@ -297,9 +295,9 @@ export function SignupForm() {
                   onClick={onComplete}
                   className="w-full max-w-xs"
                   size="lg"
-                  disabled={form.formState.isSubmitting}
+                  disabled={isSubmitting}
                 >
-                  {form.formState.isSubmitting ? 'Finalizing...' : 'Go to Dashboard'}
+                  {isSubmitting ? 'Finalizing...' : 'Go to Dashboard'}
                 </Button>
               </div>
             )}
@@ -307,11 +305,11 @@ export function SignupForm() {
         </AnimatePresence>
       </div>
 
-      <div className="flex justify-between">
+      <div className="flex justify-between pt-2">
         <Button
           variant="outline"
           onClick={onPrevStep}
-          disabled={currentStepIndex === 0 || step === 'complete' || form.formState.isSubmitting}
+          disabled={currentStepIndex === 0 || step === 'complete' || isSubmitting}
         >
           <ArrowLeft className="mr-2" />
           Back
@@ -319,7 +317,7 @@ export function SignupForm() {
         {step !== 'complete' && step !== 'biometrics' && (
           <Button
             onClick={onNextStep}
-            disabled={(step === 'key' && !secretKey) || (step === 'details' && !form.formState.isValid) || form.formState.isSubmitting}
+            disabled={(step === 'key' && !secretKey) || (step === 'details' && !form.formState.isValid) || isSubmitting}
           >
             Next <ArrowRight className="ml-2" />
           </Button>
@@ -328,7 +326,7 @@ export function SignupForm() {
              <Button
                 onClick={onNextStep}
                 variant="secondary"
-                disabled={form.formState.isSubmitting}
+                disabled={isSubmitting}
             >
                 Skip for now <ArrowRight className="ml-2" />
             </Button>
