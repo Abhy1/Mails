@@ -23,9 +23,7 @@ export function useFirebase() {
 }
 
 export function useFirebaseApp() {
-  const app = useFirebase().firebaseApp;
-  if (!app) throw new Error('Firebase App not initialized.');
-  return app;
+  return useFirebase().firebaseApp;
 }
 
 export function useAuth() {
