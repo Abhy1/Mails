@@ -12,8 +12,9 @@ export { useUser } from './auth/use-user';
 
 
 let firebaseApp: FirebaseApp;
+let auth: Auth;
+let firestore: Firestore;
 
-// --- IMPORTANT ---
 // This configuration is automatically generated for your Firebase project.
 export const firebaseConfig = {
   "projectId": "studio-1108289499-2d9c8",
@@ -31,24 +32,28 @@ if (typeof window !== 'undefined') {
             console.error("Firebase API Key is missing. Please check your configuration in src/firebase/index.ts");
         } else {
             firebaseApp = initializeApp(firebaseConfig);
+            auth = getAuth(firebaseApp);
+            firestore = getFirestore(firebaseApp);
         }
     } else {
         firebaseApp = getApps()[0];
+        auth = getAuth(firebaseApp);
+        firestore = getFirestore(firebaseApp);
     }
 }
 
 function getClientAuth(): Auth {
-    if (!firebaseApp) {
-        throw new Error("Firebase app is not initialized. This should not happen on the client.");
+    if (!auth) {
+        throw new Error("Firebase auth is not initialized. This should not happen on the client.");
     }
-    return getAuth(firebaseApp);
+    return auth;
 }
 
 function getClientFirestore(): Firestore {
-     if (!firebaseApp) {
-        throw new Error("Firebase app is not initialized. This should not happen on the client.");
+     if (!firestore) {
+        throw new Error("Firebase firestore is not initialized. This should not happen on the client.");
     }
-    return getFirestore(firebaseApp);
+    return firestore;
 }
 
 
