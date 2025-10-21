@@ -15,25 +15,24 @@ let auth: Auth;
 let firestore: Firestore;
 
 // --- IMPORTANT ---
-// Replace these placeholder values with your actual Firebase project configuration.
-// You can find this in your Firebase project settings.
+// This configuration is automatically generated for your Firebase project.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY_HERE",
-  authDomain: "YOUR_AUTH_DOMAIN_HERE",
-  projectId: "YOUR_PROJECT_ID_HERE",
-  storageBucket: "YOUR_STORAGE_BUCKET_HERE",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID_HERE",
-  appId: "YOUR_APP_ID_HERE",
+  "projectId": "studio-1108289499-2d9c8",
+  "appId": "1:681131686035:web:1ebd46af3fedeb09e6b566",
+  "apiKey": "AIzaSyAzZjAxFHorSoBV6Nj3uaZI9CrPcQ5GFxc",
+  "authDomain": "studio-1108289499-2d9c8.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "681131686035"
 };
 
 
 // Initialize Firebase only on the client side, and only if it hasn't been initialized yet.
 if (typeof window !== 'undefined') {
   if (getApps().length === 0) {
-    if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY_HERE") {
-        console.error("Firebase API Key is missing. Please check your configuration in src/firebase/index.ts");
-    } else {
+    if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("AIza")) {
         firebaseApp = initializeApp(firebaseConfig);
+    } else {
+        console.error("Firebase API Key is missing or invalid. Please check your configuration in src/firebase/index.ts");
     }
   } else {
     firebaseApp = getApps()[0];
