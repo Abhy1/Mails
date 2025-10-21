@@ -140,10 +140,7 @@ export function SignupForm() {
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
-        description:
-          error.code === 'auth/email-already-in-use'
-            ? 'This email is already registered.'
-            : error.message || 'An unexpected error occurred. Please try again.',
+        description: error.message || 'An unexpected error occurred. Please try again.',
       });
       setStep('details');
     } finally {
