@@ -1,6 +1,6 @@
-// src/firebase/index.ts
+
 'use client';
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
@@ -19,20 +19,21 @@ export const firebaseConfig = {
   messagingSenderId: '681131686035',
 };
 
-// Initialize Firebase App and services
-let firebaseApp: FirebaseApp | null = null;
-let auth: Auth | null = null;
-let firestore: Firestore | null = null;
-
-// This code will only run on the client
-if (typeof window !== 'undefined' && getApps().length === 0) {
-  firebaseApp = initializeApp(firebaseConfig);
-  auth = getAuth(firebaseApp);
-  firestore = getFirestore(firebaseApp);
-} else if (typeof window !== 'undefined') {
-  firebaseApp = getApps()[0];
-  auth = getAuth(firebaseApp);
-  firestore = getFirestore(firebaseApp);
+// Initialize Firebase for client-side
+function getClientFirebaseApp(): FirebaseApp {
+    if (getApps().length) {
+        return getApp();
+    }
+    
+    const app = initializeApp(firebaseConfig);
+    return app;
 }
 
-export { firebaseApp, auth, firestore };
+// Getter functions for client-side services
+export function getClientAuth(): Auth {
+    return getAuth(getClientFirebaseApp());
+}
+
+export function getClientFirestore(): Firestore {
+    return getFirestore(getClientFirebaseApp());
+}
