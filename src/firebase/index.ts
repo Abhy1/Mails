@@ -14,7 +14,7 @@ let firebaseApp: FirebaseApp;
 
 // --- IMPORTANT ---
 // This configuration is automatically generated for your Firebase project.
-const firebaseConfig = {
+export const firebaseConfig = {
   "projectId": "studio-1108289499-2d9c8",
   "appId": "1:681131686035:web:1ebd46af3fedeb09e6b566",
   "apiKey": "AIzaSyAzZjAxFHorSoBV6Nj3uaZI9CrPcQ5GFxc",
@@ -36,5 +36,20 @@ if (typeof window !== 'undefined') {
     }
 }
 
+function getClientAuth(): Auth {
+    if (!firebaseApp) {
+        throw new Error("Firebase app is not initialized. This should not happen on the client.");
+    }
+    return getAuth(firebaseApp);
+}
+
+function getClientFirestore(): Firestore {
+     if (!firebaseApp) {
+        throw new Error("Firebase app is not initialized. This should not happen on the client.");
+    }
+    return getFirestore(firebaseApp);
+}
+
+
 // Export the initialized instances
-export { firebaseApp, getAuth, getFirestore };
+export { firebaseApp, getClientAuth, getClientFirestore };

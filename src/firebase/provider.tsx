@@ -4,7 +4,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext, useMemo } from 'react';
-import { firebaseApp as app, getAuth, getFirestore } from '@/firebase';
+import { firebaseApp as app, getClientAuth, getClientFirestore } from '@/firebase';
 
 // Define the context shape
 interface FirebaseContextType {
@@ -62,8 +62,8 @@ export function FirebaseProvider({
       const appInstance = app; // app is already initialized in firebase/index
       return {
         firebaseApp: appInstance,
-        auth: appInstance ? getAuth(appInstance) : null,
-        firestore: appInstance ? getFirestore(appInstance) : null,
+        auth: appInstance ? getClientAuth() : null,
+        firestore: appInstance ? getClientFirestore() : null,
       }
     },
     []
