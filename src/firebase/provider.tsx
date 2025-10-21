@@ -59,7 +59,7 @@ export function FirebaseProvider({
   
   const value = useMemo(
     () => {
-      // app is already initialized in firebase/index on client-side
+      // app, getClientAuth, and getClientFirestore are already initialized/available on client-side
       const appInstance = app; 
       return {
         firebaseApp: appInstance,
