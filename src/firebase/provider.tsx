@@ -1,32 +1,18 @@
 'use client';
 
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext, useMemo } from 'react';
-import { firebaseConfig } from '@/firebase';
+import { firebaseApp, auth as initializedAuth, firestore as initializedFirestore } from '@/firebase';
 
 interface FirebaseContextType {
-  firebaseApp: FirebaseApp;
-  auth: Auth;
-  firestore: Firestore;
+  firebaseApp: FirebaseApp | null;
+  auth: Auth | null;
+  firestore: Firestore | null;
 }
 
 const FirebaseContext = createContext<FirebaseContextType | null>(null);
-
-function getClientFirebase() {
-  if (getApps().length) {
-    const app = getApps()[0];
-    const auth = getAuth(app);
-    const firestore = getFirestore(app);
-    return { app, auth, firestore };
-  } else {
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const firestore = getFirestore(app);
-    return { app, auth, firestore };
-  }
-}
 
 export function useFirebase() {
   const context = useContext(FirebaseContext);
@@ -37,15 +23,21 @@ export function useFirebase() {
 }
 
 export function useFirebaseApp() {
-  return useFirebase().firebaseApp;
+  const app = useFirebase().firebaseApp;
+  if (!app) throw new Error('Firebase App not initialized.');
+  return app;
 }
 
 export function useAuth() {
-  return useFirebase().auth;
+  const { auth } = useFirebase();
+  if (!auth) throw new Error('Auth not initialized.');
+  return auth;
 }
 
 export function useFirestore() {
-  return useFirebase().firestore;
+  const { firestore } = useFirebase();
+  if (!firestore) throw new Error('Firestore not initialized.');
+  return firestore;
 }
 
 interface FirebaseProviderProps {
@@ -53,13 +45,14 @@ interface FirebaseProviderProps {
 }
 
 export function FirebaseProvider({ children }: FirebaseProviderProps) {
-  const { app, auth, firestore } = useMemo(() => getClientFirebase(), []);
-
-  const value = {
-    firebaseApp: app,
-    auth,
-    firestore,
-  };
+  const value = useMemo(
+    () => ({
+      firebaseApp,
+      auth: initializedAuth,
+      firestore: initializedFirestore,
+    }),
+    []
+  );
 
   return (
     <FirebaseContext.Provider value={value}>
