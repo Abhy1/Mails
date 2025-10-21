@@ -1,8 +1,8 @@
 'use client';
 
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getAuth as getFirebaseAuth, type Auth } from 'firebase/auth';
+import { getFirestore as getFirebaseFirestore, type Firestore } from 'firebase/firestore';
 
 // Re-export hooks and providers
 export { FirebaseProvider, useFirebase, useFirebaseApp, useFirestore, useAuth } from './provider';
@@ -11,8 +11,6 @@ export { useUser } from './auth/use-user';
 
 
 let firebaseApp: FirebaseApp;
-let auth: Auth;
-let firestore: Firestore;
 
 // --- IMPORTANT ---
 // This configuration is automatically generated for your Firebase project.
@@ -25,27 +23,32 @@ const firebaseConfig = {
   "messagingSenderId": "681131686035"
 };
 
-
-// Initialize Firebase only on the client side, and only if it hasn't been initialized yet.
+// Initialize Firebase only on the client side
 if (typeof window !== 'undefined') {
-  if (getApps().length === 0) {
-    if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("AIza")) {
-        firebaseApp = initializeApp(firebaseConfig);
+    if (getApps().length === 0) {
+        if (!firebaseConfig.apiKey) {
+            console.error("Firebase API Key is missing. Please check your configuration in src/firebase/index.ts");
+        } else {
+            firebaseApp = initializeApp(firebaseConfig);
+        }
     } else {
-        console.error("Firebase API Key is missing or invalid. Please check your configuration in src/firebase/index.ts");
+        firebaseApp = getApps()[0];
     }
-  } else {
-    firebaseApp = getApps()[0];
-  }
 }
 
-// Ensure auth and firestore are initialized only if firebaseApp exists
-// @ts-ignore
-if (firebaseApp) {
-    auth = getAuth(firebaseApp);
-    firestore = getFirestore(firebaseApp);
+function getAuth(): Auth {
+    if (!firebaseApp) {
+        throw new Error("Firebase has not been initialized. Please check your configuration.");
+    }
+    return getFirebaseAuth(firebaseApp);
 }
 
+function getFirestore(): Firestore {
+    if (!firebaseApp) {
+        throw new Error("Firebase has not been initialized. Please check your configuration.");
+    }
+    return getFirebaseFirestore(firebaseApp);
+}
 
 // Export the initialized instances
-export { firebaseApp, auth, firestore };
+export { firebaseApp, getAuth, getFirestore };

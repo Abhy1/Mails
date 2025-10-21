@@ -1,10 +1,5 @@
 'use client';
 
-import {
-  firebaseApp,
-  auth,
-  firestore,
-} from '@/firebase';
 import { FirebaseProvider } from '@/firebase/provider';
 
 export function FirebaseClientProvider({
@@ -13,11 +8,7 @@ export function FirebaseClientProvider({
   children: React.ReactNode;
 }) {
   return (
-    <FirebaseProvider
-      firebaseApp={firebaseApp}
-      auth={auth}
-      firestore={firestore}
-    >
+    <FirebaseProvider>
       {children}
     </FirebaseProvider>
   );

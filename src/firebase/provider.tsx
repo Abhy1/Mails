@@ -4,6 +4,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext, useMemo } from 'react';
+import { firebaseApp as app, getAuth, getFirestore } from '@/firebase';
 
 // Define the context shape
 interface FirebaseContextType {
@@ -48,24 +49,19 @@ export function useFirestore() {
 
 interface FirebaseProviderProps {
   children: React.ReactNode;
-  firebaseApp: FirebaseApp | undefined;
-  auth: Auth | undefined;
-  firestore: Firestore | undefined;
 }
 
 export function FirebaseProvider({
   children,
-  firebaseApp,
-  auth,
-  firestore,
 }: FirebaseProviderProps) {
+  
   const value = useMemo(
     () => ({
-      firebaseApp: firebaseApp || null,
-      auth: auth || null,
-      firestore: firestore || null,
+      firebaseApp: app || null,
+      auth: app ? getAuth() : null,
+      firestore: app ? getFirestore() : null,
     }),
-    [firebaseApp, auth, firestore]
+    []
   );
 
   return (
