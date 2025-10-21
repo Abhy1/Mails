@@ -1,8 +1,8 @@
 'use client';
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth as getFirebaseAuth, type Auth } from 'firebase/auth';
-import { getFirestore as getFirebaseFirestore, type Firestore } from 'firebase/firestore';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
 
 // Re-export hooks and providers
 export { FirebaseProvider, useFirebase, useFirebaseApp, useFirestore, useAuth } from './provider';
@@ -34,20 +34,6 @@ if (typeof window !== 'undefined') {
     } else {
         firebaseApp = getApps()[0];
     }
-}
-
-function getAuth(): Auth {
-    if (!firebaseApp) {
-        throw new Error("Firebase has not been initialized. Please check your configuration.");
-    }
-    return getFirebaseAuth(firebaseApp);
-}
-
-function getFirestore(): Firestore {
-    if (!firebaseApp) {
-        throw new Error("Firebase has not been initialized. Please check your configuration.");
-    }
-    return getFirebaseFirestore(firebaseApp);
 }
 
 // Export the initialized instances

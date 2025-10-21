@@ -32,16 +32,18 @@ export function useFirebaseApp() {
 
 export function useAuth() {
   const context = useFirebase();
-  if (!context || !context.auth) {
-    throw new Error('Auth not initialized. Make sure you are within a FirebaseProvider.');
+  const auth = context?.auth;
+  if (!auth) {
+    throw new Error('Auth not initialized. Make sure you are within a FirebaseProvider and that Firebase is configured correctly.');
   }
-  return context.auth;
+  return auth;
 }
 
 export function useFirestore() {
   const context = useFirebase();
-  if (!context || !context.firestore) {
-    throw new Error('Firestore not initialized. Make sure you are within a FirebaseProvider.');
+  const firestore = context?.firestore;
+  if (!firestore) {
+    throw new Error('Firestore not initialized. Make sure you are within a FirebaseProvider and that Firebase is configured correctly.');
   }
   return context.firestore;
 }
@@ -56,11 +58,14 @@ export function FirebaseProvider({
 }: FirebaseProviderProps) {
   
   const value = useMemo(
-    () => ({
-      firebaseApp: app || null,
-      auth: app ? getAuth() : null,
-      firestore: app ? getFirestore() : null,
-    }),
+    () => {
+      const appInstance = app; // app is already initialized in firebase/index
+      return {
+        firebaseApp: appInstance,
+        auth: appInstance ? getAuth(appInstance) : null,
+        firestore: appInstance ? getFirestore(appInstance) : null,
+      }
+    },
     []
   );
 
