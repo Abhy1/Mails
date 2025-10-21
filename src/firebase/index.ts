@@ -41,23 +41,5 @@ if (typeof window !== 'undefined') {
     }
 }
 
-function getClientAuth(): Auth {
-    if (!auth) {
-        // This will only happen on the server, which is expected.
-        // On the client, auth is guaranteed to be initialized by the check above.
-        throw new Error("Firebase auth is not initialized. This should not happen on the client.");
-    }
-    return auth;
-}
-
-function getClientFirestore(): Firestore {
-     if (!firestore) {
-        // This will only happen on the server.
-        throw new Error("Firebase firestore is not initialized. This should not happen on the client.");
-    }
-    return firestore;
-}
-
-
 // Export the initialized instances
-export { firebaseApp, getClientAuth, getClientFirestore };
+export { firebaseApp, auth, firestore };
