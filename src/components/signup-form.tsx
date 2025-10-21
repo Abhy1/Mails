@@ -146,7 +146,7 @@ export function SignupForm() {
         description:
           error.code === 'auth/email-already-in-use'
             ? 'This email is already registered.'
-            : 'An error occurred. Please try again.',
+            : error.message || 'An unexpected error occurred. Please try again.',
       });
        // If signup fails, go back to the details step to allow user to correct info
       setStep('details');
