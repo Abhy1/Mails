@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -88,18 +89,18 @@ export function ComposeForm() {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!user || !user.email || !userProfile) {
+    if (!user || !user.email) {
       toast({ variant: 'destructive', title: 'You must be logged in to send an email.' });
       return;
     }
     
-    if (values.isEncrypted && !userProfile.secretKey) {
+    if (values.isEncrypted && !userProfile?.secretKey) {
       toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'You do not have a secret key configured.' });
       return;
     }
   
     // Encrypt with the SENDER's key. The recipient will decrypt with their own key.
-    const bodyToSave = values.isEncrypted
+    const bodyToSave = values.isEncrypted && userProfile
       ? simpleCipher(values.body, userProfile.secretKey)
       : values.body;
 
@@ -107,7 +108,7 @@ export function ComposeForm() {
       const emailsCollection = collection(firestore, 'emails');
       await addDoc(emailsCollection, {
         sender: {
-          name: user.displayName || user.email,
+          name: userProfile?.name || user.displayName || user.email,
           email: user.email,
         },
         recipient: {
