@@ -225,6 +225,7 @@ export function ComposeForm() {
                                 }
                             }
                         }}
+                        disabled={profileLoading}
                       />
                     </FormControl>
                     <FormLabel>Encrypt Message</FormLabel>

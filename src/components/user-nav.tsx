@@ -47,13 +47,28 @@ export function UserNav() {
     );
   }
 
-  if (!user || !userProfile) {
+  if (!user) {
     return (
       <div className="p-2">
         <Button asChild className="w-full">
           <Link href="/login">Log In</Link>
         </Button>
       </div>
+    );
+  }
+
+  // This can happen briefly if user is loaded but profile is not
+  if (!userProfile) {
+    return (
+        <div className="p-2">
+            <div className="flex items-center gap-3 p-2">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <div className="flex flex-col gap-1">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-32" />
+            </div>
+            </div>
+        </div>
     );
   }
 
