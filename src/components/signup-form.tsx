@@ -94,7 +94,7 @@ export function SignupForm() {
     }
   };
 
-  const onComplete = async () => {
+  const handleFinalSubmit = async () => {
     setIsSubmitting(true);
     const values = form.getValues();
     
@@ -106,14 +106,13 @@ export function SignupForm() {
       );
       const user = userCredential.user;
 
-      // Now update the profile and create the Firestore document
       await updateProfile(user, { displayName: values.name });
 
       const userProfile = {
         uid: user.uid,
         name: values.name,
         email: values.email,
-        secretKey: values.secretKey, // Use the user-provided key
+        secretKey: values.secretKey,
         createdAt: serverTimestamp(),
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
@@ -137,7 +136,7 @@ export function SignupForm() {
         title: 'Signup Failed',
         description: description,
       });
-      setStep('details');
+      setStep('details'); // Go back to the first step on failure
     } finally {
       setIsSubmitting(false);
     }
@@ -309,7 +308,7 @@ export function SignupForm() {
                   Your CryptMail account is ready.
                 </p>
                 <Button
-                  onClick={onComplete}
+                  onClick={handleFinalSubmit}
                   className="w-full max-w-xs"
                   size="lg"
                   disabled={isSubmitting}
