@@ -4,15 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { ClipboardCopy, KeyRound, Settings as SettingsIcon } from 'lucide-react';
+import { ClipboardCopy, KeyRound, Settings as SettingsIcon, Eye, EyeOff } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUserProfile } from '@/hooks/use-user-profile';
+import { useState } from 'react';
 
 export default function SettingsPage() {
   const { toast } = useToast();
   const { user, loading: userLoading } = useUser();
   const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
+  const [isKeyVisible, setIsKeyVisible] = useState(false);
   
   const isLoading = userLoading || profileLoading;
 
@@ -47,12 +49,23 @@ export default function SettingsPage() {
                     <div className="flex gap-2">
                         <Skeleton className="h-10 flex-1" />
                         <Skeleton className="h-10 w-10" />
+                        <Skeleton className="h-10 w-10" />
                     </div>
                 ) : (
                     <div className="flex gap-2">
-                        <Input readOnly value={userProfile?.secretKey || 'No key found'} className="font-mono"/>
+                        <Input 
+                          readOnly 
+                          value={userProfile?.secretKey || 'No key found'} 
+                          className="font-mono"
+                          type={isKeyVisible ? 'text' : 'password'}
+                        />
+                        <Button variant="outline" size="icon" onClick={() => setIsKeyVisible(!isKeyVisible)} disabled={!userProfile?.secretKey}>
+                            {isKeyVisible ? <EyeOff className="h-4 w-4"/> : <Eye className="h-4 w-4"/>}
+                            <span className="sr-only">{isKeyVisible ? 'Hide key' : 'Show key'}</span>
+                        </Button>
                         <Button variant="outline" size="icon" onClick={copyKey} disabled={!userProfile?.secretKey}>
                             <ClipboardCopy className="h-4 w-4"/>
+                            <span className="sr-only">Copy key</span>
                         </Button>
                     </div>
                 )}
