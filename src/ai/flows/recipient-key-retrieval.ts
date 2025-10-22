@@ -15,15 +15,18 @@ import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { firebaseConfig } from '@/firebase';
 import type { UserProfile } from '@/lib/data';
 
-// Helper to initialize Firebase Client SDK safely
-function getClientApp(): FirebaseApp {
+// Helper to initialize Firebase Client SDK safely on the server.
+function getAuthenticatedApp(): FirebaseApp {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  return initializeApp(firebaseConfig);
+  // In a secure server environment (like Genkit flows),
+  // initializeApp() can be called without a config object.
+  // It will automatically use the project's service account credentials.
+  return initializeApp({});
 }
 
-const db = getFirestore(getClientApp());
+const db = getFirestore(getAuthenticatedApp());
 
 const RecipientKeyRetrievalInputSchema = z.object({
   recipientEmail: z.string().email().describe('The email address of the recipient.'),
