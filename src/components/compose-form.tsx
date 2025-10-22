@@ -88,20 +88,19 @@ export function ComposeForm() {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!user || !user.email) {
+    if (!user || !user.email || !userProfile) {
       toast({ variant: 'destructive', title: 'You must be logged in to send an email.' });
       return;
     }
     
-    if (values.isEncrypted && !recipientStatus?.recipientProfile?.secretKey) {
-      // This is an important check. We need the recipient's key to encrypt.
-      toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'Recipient does not have a valid encryption key. Try sending unencrypted.' });
+    if (values.isEncrypted && !userProfile.secretKey) {
+      toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'You do not have a secret key configured.' });
       return;
     }
   
-    // Encrypt with the RECIPIENT's key.
-    const bodyToSave = values.isEncrypted && recipientStatus?.recipientProfile?.secretKey
-      ? simpleCipher(values.body, recipientStatus.recipientProfile.secretKey)
+    // Encrypt with the SENDER's key. The recipient will decrypt with their own key.
+    const bodyToSave = values.isEncrypted
+      ? simpleCipher(values.body, userProfile.secretKey)
       : values.body;
 
     try {
