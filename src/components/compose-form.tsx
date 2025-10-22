@@ -57,7 +57,7 @@ export function ComposeForm() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useUser();
-  const { userProfile } = useUserProfile(user?.uid);
+  const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
   const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -93,14 +93,15 @@ export function ComposeForm() {
       return;
     }
     
-    if (values.isEncrypted && !userProfile?.secretKey) {
-      toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'You do not have a secret key configured in your settings.' });
+    if (values.isEncrypted && !recipientStatus?.recipientProfile?.secretKey) {
+      // This is an important check. We need the recipient's key to encrypt.
+      toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'Recipient does not have a valid encryption key. Try sending unencrypted.' });
       return;
     }
   
-    // Symmetric encryption: Use the SENDER's own key to encrypt.
-    const bodyToSave = values.isEncrypted && userProfile?.secretKey
-      ? simpleCipher(values.body, userProfile.secretKey)
+    // Encrypt with the RECIPIENT's key.
+    const bodyToSave = values.isEncrypted && recipientStatus?.recipientProfile?.secretKey
+      ? simpleCipher(values.body, recipientStatus.recipientProfile.secretKey)
       : values.body;
 
     try {
@@ -119,7 +120,7 @@ export function ComposeForm() {
         date: serverTimestamp(),
         isRead: false,
         isEncrypted: values.isEncrypted,
-        attachment: null, // Attachment logic not implemented yet
+        attachment: null,
       });
 
       toast({
@@ -162,9 +163,9 @@ export function ComposeForm() {
                 {recipientStatus && recipientStatus.hasKey && (
                   <Alert variant="default" className="mt-2 border-green-500 text-green-700">
                     <ShieldCheck className="h-4 w-4 !text-green-500" />
-                    <AlertTitle>Recipient is Ready</AlertTitle>
+                    <AlertTitle>Recipient is Ready for Encryption</AlertTitle>
                     <AlertDescription>
-                      This recipient has a CryptMail account. Remember, they will need your secret key to decrypt the message.
+                      This recipient has a CryptMail account. The message will be encrypted.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -216,7 +217,6 @@ export function ComposeForm() {
                             if (!checked) {
                                 setRecipientStatus(null);
                             } else {
-                                // Re-trigger check if toggled back on
                                 const recipientEmail = form.getValues('recipient');
                                 if (recipientEmail && user?.email) {
                                     handleRecipientBlur({ target: { value: recipientEmail } } as React.FocusEvent<HTMLInputElement>);
@@ -234,7 +234,7 @@ export function ComposeForm() {
                 <span className="sr-only">Attach file (coming soon)</span>
               </Button>
             </div>
-            <Button type="submit" disabled={isPending || form.formState.isSubmitting}>
+            <Button type="submit" disabled={isPending || profileLoading || form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Sending...' : <><Send className="mr-2" /> Send Message</>}
             </Button>
           </div>
