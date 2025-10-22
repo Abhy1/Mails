@@ -36,3 +36,27 @@ export function simpleCipher(text: string, key: string): string {
   }
   return result;
 }
+
+/**
+ * Generates a reasonably secure random key for demo purposes.
+ * This uses modern browser crypto APIs if available.
+ * @returns A randomly generated secret key.
+ */
+export function generateSecureKey(length = 24): string {
+  const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+-=';
+  let key = '';
+  try {
+    // Use crypto.getRandomValues for better randomness if available
+    const randomValues = new Uint32Array(length);
+    crypto.getRandomValues(randomValues);
+    for (let i = 0; i < length; i++) {
+      key += charset[randomValues[i] % charset.length];
+    }
+  } catch (e) {
+    // Fallback for environments where crypto is not available
+    for (let i = 0; i < length; i++) {
+      key += charset.charAt(Math.floor(Math.random() * charset.length));
+    }
+  }
+  return key;
+}

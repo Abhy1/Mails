@@ -3,6 +3,7 @@ import { Logo } from '@/components/logo';
 import { LoginForm } from '@/components/login-form';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
 
 export default function LoginPage() {
   return (
