@@ -47,10 +47,10 @@ const formSchema = z
     path: ['confirmSecretKey'],
   });
 
-type Step = 'details' | 'key' | 'biometrics' | 'complete';
+type Step = 'details' | 'key' | 'biometrics';
 
-const stepOrder: Step[] = ['details', 'key', 'biometrics', 'complete'];
-const totalSteps = stepOrder.length - 1;
+const stepOrder: Step[] = ['details', 'key', 'biometrics'];
+const totalSteps = stepOrder.length;
 
 export function SignupForm() {
   const [step, setStep] = useState<Step>('details');
@@ -71,28 +71,6 @@ export function SignupForm() {
     },
     mode: 'onChange',
   });
-
-  const onNextStep = async () => {
-    const currentStepIndex = stepOrder.indexOf(step);
-    if (step === 'details') {
-      const isValid = await form.trigger(['name', 'email', 'password']);
-      if (!isValid) return;
-    }
-    if (step === 'key') {
-      const isValid = await form.trigger(['secretKey', 'confirmSecretKey']);
-      if (!isValid) return;
-    }
-    if (currentStepIndex < totalSteps) {
-      setStep(stepOrder[currentStepIndex + 1]);
-    }
-  };
-
-  const onPrevStep = () => {
-    const currentStepIndex = stepOrder.indexOf(step);
-    if (currentStepIndex > 0) {
-      setStep(stepOrder[currentStepIndex - 1]);
-    }
-  };
 
   const handleFinalSubmit = async () => {
     setIsSubmitting(true);
@@ -142,8 +120,37 @@ export function SignupForm() {
     }
   };
 
+
+  const onNextStep = async (isBiometricScan?: boolean) => {
+    const currentStepIndex = stepOrder.indexOf(step);
+
+    if (step === 'details') {
+      const isValid = await form.trigger(['name', 'email', 'password']);
+      if (!isValid) return;
+    }
+    if (step === 'key') {
+      const isValid = await form.trigger(['secretKey', 'confirmSecretKey']);
+      if (!isValid) return;
+    }
+     if (step === 'biometrics') {
+      await handleFinalSubmit();
+      return;
+    }
+
+    if (currentStepIndex < totalSteps -1) {
+      setStep(stepOrder[currentStepIndex + 1]);
+    }
+  };
+
+  const onPrevStep = () => {
+    const currentStepIndex = stepOrder.indexOf(step);
+    if (currentStepIndex > 0) {
+      setStep(stepOrder[currentStepIndex - 1]);
+    }
+  };
+
   const currentStepIndex = stepOrder.indexOf(step);
-  const progressValue = ((currentStepIndex + 1) / (totalSteps+1)) * 100;
+  const progressValue = ((currentStepIndex + 1) / totalSteps) * 100;
 
   const formVariants: Variants = {
     hidden: { opacity: 0, x: 50 },
@@ -154,7 +161,7 @@ export function SignupForm() {
   return (
     <div className="space-y-6">
       <Progress value={progressValue} className="h-2" />
-      <div className="relative min-h-[350px] overflow-hidden">
+      <div className="relative min-h-[420px] overflow-hidden">
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
@@ -284,39 +291,20 @@ export function SignupForm() {
                     />
                   </div>
                 )}
+            
+              {step === 'biometrics' && (
+                <div className="text-center space-y-4">
+                  <h3 className="font-headline text-2xl font-bold">
+                    Biometric Setup
+                  </h3>
+                  <p className="text-muted-foreground">
+                    For an extra layer of security when accessing attachments.
+                  </p>
+                  <BiometricScanner onComplete={() => onNextStep(true)} />
+                </div>
+              )}
               </form>
             </Form>
-
-            {step === 'biometrics' && (
-              <div className="text-center space-y-4">
-                <h3 className="font-headline text-2xl font-bold">
-                  Biometric Setup
-                </h3>
-                <p className="text-muted-foreground">
-                  For an extra layer of security when accessing attachments.
-                </p>
-                <BiometricScanner onComplete={onNextStep} />
-              </div>
-            )}
-
-            {step === 'complete' && (
-              <div className="text-center space-y-4 flex flex-col items-center">
-                <h3 className="font-headline text-2xl font-bold">
-                  You&apos;re All Set!
-                </h3>
-                <p className="text-muted-foreground">
-                  Your CryptMail account is ready.
-                </p>
-                <Button
-                  onClick={handleFinalSubmit}
-                  className="w-full max-w-xs"
-                  size="lg"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? 'Finalizing...' : 'Go to Dashboard'}
-                </Button>
-              </div>
-            )}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -325,28 +313,31 @@ export function SignupForm() {
         <Button
           variant="outline"
           onClick={onPrevStep}
-          disabled={currentStepIndex === 0 || step === 'complete' || isSubmitting}
+          disabled={currentStepIndex === 0 || isSubmitting}
         >
           <ArrowLeft className="mr-2" />
           Back
         </Button>
-        {step !== 'complete' && step !== 'biometrics' && (
+        
+        {step !== 'biometrics' && (
           <Button
-            onClick={onNextStep}
+            onClick={() => onNextStep(false)}
             disabled={isSubmitting}
           >
             Next <ArrowRight className="ml-2" />
           </Button>
         )}
-         {step === 'biometrics' && (
-             <Button
-                onClick={onNextStep}
-                variant="secondary"
-                disabled={isSubmitting}
-            >
-                Skip for now <ArrowRight className="ml-2" />
-            </Button>
-         )}
+         
+        {step === 'biometrics' && (
+          <Button
+            onClick={() => onNextStep(false)}
+            variant="secondary"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? 'Finalizing...' : 'Skip and Finish'}
+            <ArrowRight className="ml-2" />
+          </Button>
+        )}
       </div>
     </div>
   );
