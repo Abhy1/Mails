@@ -43,7 +43,7 @@ export function EmailViewClient({ email }: { email: Email }) {
   const { toast } = useToast();
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
-  const isLoading = userLoading || (email.isEncrypted && profileLoading);
+  const isLoading = userLoading || profileLoading;
 
   useEffect(() => {
     if (email && !email.isEncrypted) {
@@ -54,21 +54,14 @@ export function EmailViewClient({ email }: { email: Email }) {
 
 
   const handleDecrypt = () => {
-    if (!userProfile?.secretKey) {
-      toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'Your secret key is not available.' });
+    if (!secretKeyInput) {
+      toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'The sender\'s secret key is required.' });
       return;
     }
 
-    // Decrypt with the LOGGED IN USER's key.
-    const keyToUse = secretKeyInput || userProfile.secretKey;
-    
-    // We only prompt for the key if it's not already autofilled
-    if (!secretKeyInput && userProfile.secretKey) {
-      setSecretKeyInput(userProfile.secretKey);
-    }
-
     try {
-      const plainText = simpleCipher(email.body, keyToUse);
+      // Decrypt with the PROVIDED key (which should be the sender's)
+      const plainText = simpleCipher(email.body, secretKeyInput);
       setDecryptedBody(plainText);
       setIsDecrypted(true);
       toast({
@@ -97,21 +90,15 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          Your secret key has been pre-filled. Click Decrypt to view the message.
+          To view this message, please enter the secret key provided by the sender ({email.sender.email}).
         </p>
         <div className="flex gap-2">
           <Input
             type="password"
-            placeholder="Your secret key..."
-            value={secretKeyInput || (userProfile?.secretKey ? '••••••••••••••••' : '')}
+            placeholder="Sender's secret key..."
+            value={secretKeyInput}
             onChange={(e) => setSecretKeyInput(e.target.value)}
             className="flex-1"
-            readOnly={!!userProfile?.secretKey && !secretKeyInput}
-            onClick={() => {
-              if (userProfile?.secretKey) {
-                setSecretKeyInput('');
-              }
-            }}
           />
           <Button onClick={handleDecrypt}>
             <Unlock className="mr-2" />

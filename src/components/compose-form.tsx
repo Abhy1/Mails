@@ -35,6 +35,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/data';
 import { simpleCipher } from '@/lib/utils';
+import { useUserProfile } from '@/hooks/use-user-profile';
 
 const formSchema = z.object({
   recipient: z.string().email(),
@@ -56,6 +57,7 @@ export function ComposeForm() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useUser();
+  const { userProfile } = useUserProfile(user?.uid);
   const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -90,10 +92,15 @@ export function ComposeForm() {
       toast({ variant: 'destructive', title: 'You must be logged in to send an email.' });
       return;
     }
+    
+    if (values.isEncrypted && !userProfile?.secretKey) {
+      toast({ variant: 'destructive', title: 'Cannot send encrypted email', description: 'You do not have a secret key configured in your settings.' });
+      return;
+    }
   
-    // Asymmetric encryption: Use the RECIPIENT's key to encrypt.
-    const bodyToSave = values.isEncrypted && recipientStatus?.recipientProfile?.secretKey
-      ? simpleCipher(values.body, recipientStatus.recipientProfile.secretKey)
+    // Symmetric encryption: Use the SENDER's own key to encrypt.
+    const bodyToSave = values.isEncrypted && userProfile?.secretKey
+      ? simpleCipher(values.body, userProfile.secretKey)
       : values.body;
 
     try {
@@ -155,9 +162,9 @@ export function ComposeForm() {
                 {recipientStatus && recipientStatus.hasKey && (
                   <Alert variant="default" className="mt-2 border-green-500 text-green-700">
                     <ShieldCheck className="h-4 w-4 !text-green-500" />
-                    <AlertTitle>Recipient is Secure</AlertTitle>
+                    <AlertTitle>Recipient is Ready</AlertTitle>
                     <AlertDescription>
-                      This recipient has a CryptMail key. Your message will be sent encrypted.
+                      This recipient has a CryptMail account. Remember, they will need your secret key to decrypt the message.
                     </AlertDescription>
                   </Alert>
                 )}
