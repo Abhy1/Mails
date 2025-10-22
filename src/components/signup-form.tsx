@@ -99,7 +99,8 @@ export function SignupForm() {
         title: 'Setup Complete!',
         description: 'Welcome to CryptMail. Redirecting to your dashboard...',
       });
-      router.push('/dashboard');
+      // The useUser hook will handle the redirect automatically.
+      // router.push('/dashboard');
     } catch (error: any) {
       console.error('Signup failed:', error);
       let description = 'An unexpected error occurred. Please try again.';

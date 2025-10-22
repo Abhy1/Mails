@@ -87,13 +87,14 @@ export function LoginForm() {
       title: 'Login Successful',
       description: `Welcome back, ${user.displayName || user.email}!`,
     });
-    router.push('/dashboard');
+    // The useUser hook will handle the redirect automatically.
+    // router.push('/dashboard');
   };
 
   const handleError = (error: any) => {
     console.error('Login failed:', error);
     let description = 'An unexpected error occurred. Please try again.';
-    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
       description = 'Invalid email or password. Please try again.';
     } else if (error.code === 'auth/popup-closed-by-user') {
       description = 'Sign-in process was cancelled.';
