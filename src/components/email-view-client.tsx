@@ -7,12 +7,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
   Lock,
-  Unlock,
   Paperclip,
-  Flame,
   FileLock2,
-  AlertTriangle,
   ScanFace,
+  KeyRound,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -39,6 +37,9 @@ export function EmailViewClient({ email }: { email: Email }) {
   const [showBiometrics, setShowBiometrics] = useState(false);
   const [attachmentUnlocked, setAttachmentUnlocked] = useState(false);
   const [decryptionPurpose, setDecryptionPurpose] = useState<'body' | 'attachment'>('body');
+  const [manualKey, setManualKey] = useState('');
+  const [isAwaitingBiometrics, setIsAwaitingBiometrics] = useState(false);
+  
   const { toast } = useToast();
   const router = useRouter();
 
@@ -55,31 +56,38 @@ export function EmailViewClient({ email }: { email: Email }) {
   }, [email]);
 
 
-  const handleDecryption = () => {
-    if (!userProfile?.secretKey) {
+  const handleDecryptionAttempt = () => {
+    if (!manualKey) {
         toast({
             variant: 'destructive',
-            title: 'Decryption Failed',
-            description: 'No secret key found in your profile. Please check your settings.',
+            title: 'No Key Entered',
+            description: 'Please enter your secret key to decrypt the message.',
         });
-        router.push('/dashboard/settings');
         return;
     }
 
     try {
-        const plainText = simpleCipher(email.body, userProfile.secretKey);
-        setDecryptedBody(plainText);
-        setIsDecrypted(true);
-        toast({
-            title: 'Decryption Successful',
-            description: 'Email content is now visible.',
-        });
+        const plainText = simpleCipher(email.body, manualKey);
+
+        // This is a simple check to see if decryption was successful.
+        // A more robust implementation might look for specific plaintext markers.
+        // If the output is gibberish, it probably failed. This simple check
+        // for non-printable characters is a heuristic.
+        if (plainText.includes('')) {
+             throw new Error('Decryption resulted in invalid characters.');
+        }
+
+        // Key is correct, now wait for biometrics
+        setDecryptedBody(plainText); // Store the decrypted text temporarily
+        setIsAwaitingBiometrics(true);
+        setShowBiometrics(true);
+
     } catch (e) {
         console.error("Decryption failed:", e);
         toast({ 
             variant: 'destructive', 
             title: 'Decryption Failed', 
-            description: 'The message may be corrupted or your stored key is incorrect.' 
+            description: 'The secret key is incorrect or the message is corrupted.' 
         });
     }
   }
@@ -87,7 +95,13 @@ export function EmailViewClient({ email }: { email: Email }) {
   const handleScanComplete = () => {
     setShowBiometrics(false);
     if (decryptionPurpose === 'body') {
-        handleDecryption();
+        if(isAwaitingBiometrics) {
+            setIsDecrypted(true); // Show the decrypted body
+            toast({
+                title: 'Decryption Successful',
+                description: 'Email content is now visible.',
+            });
+        }
     } else {
         setAttachmentUnlocked(true);
         toast({ title: 'Attachment Unlocked!' });
@@ -103,15 +117,21 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          A biometric scan is required to decrypt and view the contents of this email.
+          Enter your secret key to begin decryption. A biometric scan will be required as a second step.
         </p>
-         <Button onClick={() => {
-            setDecryptionPurpose('body');
-            setShowBiometrics(true);
-         }}>
-            <ScanFace className="mr-2" />
-            Decrypt with Face Scan
-        </Button>
+         <div className="flex w-full max-w-sm items-center space-x-2">
+            <Input
+              type="password"
+              placeholder="Enter your secret key..."
+              value={manualKey}
+              onChange={(e) => setManualKey(e.target.value)}
+              className="font-mono"
+            />
+            <Button onClick={handleDecryptionAttempt}>
+                <KeyRound className="mr-2" />
+                Decrypt
+            </Button>
+        </div>
       </div>
     </div>
   );
@@ -181,7 +201,7 @@ export function EmailViewClient({ email }: { email: Email }) {
             <AlertDialogTitle>Biometric Verification</AlertDialogTitle>
             <AlertDialogDescription>
              {decryptionPurpose === 'body' 
-                ? "A face scan is required to decrypt this email."
+                ? "Secret key accepted. Please complete the face scan to view the message."
                 : "A face scan is required to access this secure attachment."
              }
             </AlertDialogDescription>
