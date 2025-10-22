@@ -20,10 +20,7 @@ function getAuthenticatedApp(): FirebaseApp {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  // In a secure server environment (like Genkit flows),
-  // initializeApp() can be called without a config object.
-  // It will automatically use the project's service account credentials.
-  return initializeApp({});
+  return initializeApp(firebaseConfig);
 }
 
 const db = getFirestore(getAuthenticatedApp());

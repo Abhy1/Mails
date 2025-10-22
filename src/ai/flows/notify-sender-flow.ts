@@ -12,12 +12,13 @@ import { z } from 'genkit';
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import type { UserProfile } from '@/lib/data';
+import { firebaseConfig } from '@/firebase';
 
 function getAuthenticatedApp(): FirebaseApp {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  return initializeApp({});
+  return initializeApp(firebaseConfig);
 }
 
 const db = getFirestore(getAuthenticatedApp());
