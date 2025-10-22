@@ -12,6 +12,7 @@ import {
   Flame,
   FileLock2,
   AlertTriangle,
+  ScanFace,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -28,19 +29,19 @@ import { useUser } from '@/firebase';
 import { simpleCipher } from '@/lib/utils';
 import { Skeleton } from './ui/skeleton';
 import { useUserProfile } from '@/hooks/use-user-profile';
-
-const MAX_ATTEMPTS_MANUAL = 1; // Give one manual try if auto-decrypt fails.
+import { useRouter } from 'next/navigation';
 
 export function EmailViewClient({ email }: { email: Email }) {
   const { user, loading: userLoading } = useUser();
   const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
   const [decryptedBody, setDecryptedBody] = useState('');
   const [isDecrypted, setIsDecrypted] = useState(!email.isEncrypted);
-  const [isDestroyed, setIsDestroyed] = useState(false);
-  const [decryptionFailed, setDecryptionFailed] = useState(false);
   const [showBiometrics, setShowBiometrics] = useState(false);
   const [attachmentUnlocked, setAttachmentUnlocked] = useState(false);
+  const [decryptionPurpose, setDecryptionPurpose] = useState<'body' | 'attachment'>('body');
   const { toast } = useToast();
+  const router = useRouter();
+
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
   const isLoading = userLoading || profileLoading;
@@ -53,30 +54,45 @@ export function EmailViewClient({ email }: { email: Email }) {
     }
   }, [email]);
 
-  useEffect(() => {
-    // Auto-decrypt if the user's secret key is available and the email is encrypted.
-    // This is the primary decryption logic using the recipient's (the logged-in user's) own key.
-    if (userProfile?.secretKey && email.isEncrypted && !isDecrypted && !isDestroyed && !decryptionFailed) {
-        try {
-            const plainText = simpleCipher(email.body, userProfile.secretKey);
-            setDecryptedBody(plainText);
-            setIsDecrypted(true);
-            setDecryptionFailed(false);
-            toast({
-                title: 'Decryption Successful',
-                description: 'Email content is now visible.',
-            });
-        } catch (e) {
-            console.error("Automatic decryption failed:", e);
-            setDecryptionFailed(true);
-            toast({ 
-                variant: 'destructive', 
-                title: 'Automatic Decryption Failed', 
-                description: 'The message may be corrupted or your stored key is incorrect.' 
-            });
-        }
+
+  const handleDecryption = () => {
+    if (!userProfile?.secretKey) {
+        toast({
+            variant: 'destructive',
+            title: 'Decryption Failed',
+            description: 'No secret key found in your profile. Please check your settings.',
+        });
+        router.push('/dashboard/settings');
+        return;
     }
-  }, [userProfile, email, isDecrypted, isDestroyed, toast, decryptionFailed]);
+
+    try {
+        const plainText = simpleCipher(email.body, userProfile.secretKey);
+        setDecryptedBody(plainText);
+        setIsDecrypted(true);
+        toast({
+            title: 'Decryption Successful',
+            description: 'Email content is now visible.',
+        });
+    } catch (e) {
+        console.error("Decryption failed:", e);
+        toast({ 
+            variant: 'destructive', 
+            title: 'Decryption Failed', 
+            description: 'The message may be corrupted or your stored key is incorrect.' 
+        });
+    }
+  }
+
+  const handleScanComplete = () => {
+    setShowBiometrics(false);
+    if (decryptionPurpose === 'body') {
+        handleDecryption();
+    } else {
+        setAttachmentUnlocked(true);
+        toast({ title: 'Attachment Unlocked!' });
+    }
+  };
 
 
   const DecryptionGate = () => (
@@ -87,53 +103,20 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          Your secret key is being automatically applied to decrypt this message. Please wait.
+          A biometric scan is required to decrypt and view the contents of this email.
         </p>
-         <div className="flex items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            <p className="ml-4 text-muted-foreground">Decrypting...</p>
-        </div>
-      </div>
-    </div>
-  );
-
-  const DecryptionFailedView = () => (
-     <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-destructive/10">
-      <div className="w-full max-w-sm">
-        <AlertTriangle className="h-16 w-16 mx-auto text-destructive mb-4" />
-        <h2 className="text-2xl font-bold font-headline text-destructive mb-2">
-          Decryption Failed
-        </h2>
-        <p className="text-destructive/80 mb-6">
-            We could not decrypt this message using the secret key stored in your profile. The message may be corrupted, or your key may be incorrect.
-        </p>
-        <Button variant="secondary" onClick={() => router.push('/dashboard/settings')}>
-            Check Your Secret Key
+         <Button onClick={() => {
+            setDecryptionPurpose('body');
+            setShowBiometrics(true);
+         }}>
+            <ScanFace className="mr-2" />
+            Decrypt with Face Scan
         </Button>
       </div>
     </div>
-  )
-
-  const DestroyedView = () => (
-    <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-destructive/10">
-      <Flame className="h-16 w-16 mx-auto text-destructive mb-4" />
-      <h2 className="text-2xl font-bold font-headline text-destructive mb-2">
-        Email Destroyed
-      </h2>
-      <p className="text-destructive/80">
-        This email was permanently deleted due to multiple failed decryption
-        attempts.
-      </p>
-    </div>
   );
 
-  if (isDestroyed) {
-    return <DestroyedView />;
-  }
-
   const displayDate = email.date ? (email.date as any).toDate ? (email.date as any).toDate() : new Date(email.date) : new Date();
-
-  const router = require('next/navigation').useRouter();
 
   return (
     <>
@@ -178,7 +161,10 @@ export function EmailViewClient({ email }: { email: Email }) {
                     <span>{email.attachment.name} ({email.attachment.size})</span>
                  </a>
               ): (
-                <Button onClick={() => setShowBiometrics(true)}>
+                <Button onClick={() => {
+                  setDecryptionPurpose('attachment');
+                  setShowBiometrics(true);
+                }}>
                     <Lock className="mr-2 h-4 w-4" />
                     Scan Face to Unlock Attachment
                 </Button>
@@ -186,8 +172,6 @@ export function EmailViewClient({ email }: { email: Email }) {
             </div>
           )}
         </div>
-      ) : decryptionFailed ? (
-        <DecryptionFailedView />
       ) : (
         <DecryptionGate />
       )}
@@ -196,15 +180,14 @@ export function EmailViewClient({ email }: { email: Email }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Biometric Verification</AlertDialogTitle>
             <AlertDialogDescription>
-              A face scan is required to access this secure attachment.
+             {decryptionPurpose === 'body' 
+                ? "A face scan is required to decrypt this email."
+                : "A face scan is required to access this secure attachment."
+             }
             </AlertDialogDescription>
           </AlertDialogHeader>
           <BiometricScanner
-            onComplete={() => {
-              setAttachmentUnlocked(true);
-              setShowBiometrics(false);
-              toast({ title: 'Attachment Unlocked!' });
-            }}
+            onComplete={handleScanComplete}
           />
         </AlertDialogContent>
       </AlertDialog>
