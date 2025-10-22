@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -87,8 +88,7 @@ export function LoginForm() {
       title: 'Login Successful',
       description: `Welcome back, ${user.displayName || user.email}!`,
     });
-    // The useUser hook will handle the redirect automatically.
-    // router.push('/dashboard');
+    router.push('/dashboard');
   };
 
   const handleError = (error: any) => {

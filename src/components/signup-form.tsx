@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -27,7 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { BiometricScanner } from '@/components/biometric-scanner';
 import { useAuth, useFirestore } from '@/firebase';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const formSchema = z
@@ -94,13 +95,17 @@ export function SignupForm() {
         createdAt: serverTimestamp(),
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
+      
+      // Sign the user out immediately after creation
+      await signOut(auth);
 
       toast({
-        title: 'Setup Complete!',
-        description: 'Welcome to CryptMail. Redirecting to your dashboard...',
+        title: 'Signup Complete!',
+        description: 'Your account has been created. Please log in.',
       });
-      // The useUser hook will handle the redirect automatically.
-      // router.push('/dashboard');
+      
+      router.push('/login');
+
     } catch (error: any) {
       console.error('Signup failed:', error);
       let description = 'An unexpected error occurred. Please try again.';
