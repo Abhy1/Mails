@@ -27,7 +27,9 @@ import { useUser } from '@/firebase';
 import { simpleCipher } from '@/lib/utils';
 import { Skeleton } from './ui/skeleton';
 import { useUserProfile } from '@/hooks/use-user-profile';
-import { useRouter } from 'next/navigation';
+import { notifySenderOfFailedAttempt } from '@/app/actions';
+
+const MAX_DECRYPTION_ATTEMPTS = 3;
 
 export function EmailViewClient({ email }: { email: Email }) {
   const { user, loading: userLoading } = useUser();
@@ -35,13 +37,12 @@ export function EmailViewClient({ email }: { email: Email }) {
   const [decryptedBody, setDecryptedBody] = useState('');
   const [isDecrypted, setIsDecrypted] = useState(!email.isEncrypted);
   const [showBiometrics, setShowBiometrics] = useState(false);
-  const [attachmentUnlocked, setAttachmentUnlocked] = useState(false);
-  const [decryptionPurpose, setDecryptionPurpose] = useState<'body' | 'attachment'>('body');
+  const [decryptionAttempts, setDecryptionAttempts] = useState(0);
+  const [isLocked, setIsLocked] = useState(false);
   const [manualKey, setManualKey] = useState('');
   const [isAwaitingBiometrics, setIsAwaitingBiometrics] = useState(false);
   
   const { toast } = useToast();
-  const router = useRouter();
 
   const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
@@ -55,8 +56,35 @@ export function EmailViewClient({ email }: { email: Email }) {
     }
   }, [email]);
 
+  const handleFailedAttempt = async (attemptType: 'key' | 'biometric') => {
+    const newAttempts = decryptionAttempts + 1;
+    setDecryptionAttempts(newAttempts);
 
-  const handleDecryptionAttempt = () => {
+    if (newAttempts >= MAX_DECRYPTION_ATTEMPTS) {
+      setIsLocked(true);
+      toast({
+        variant: 'destructive',
+        title: 'Access Locked',
+        description: 'Too many failed decryption attempts. This email has been locked.',
+      });
+    }
+
+    // Notify the sender of the failed attempt
+    if (userProfile) {
+        await notifySenderOfFailedAttempt({
+            senderEmail: email.sender.email,
+            recipientProfile: userProfile,
+            emailSubject: email.subject,
+            attemptType: attemptType,
+        });
+    }
+  };
+
+  const handleDecryptionAttempt = async () => {
+    if (isLocked) {
+      toast({ variant: 'destructive', title: 'Email Locked', description: 'You have exceeded the maximum number of attempts.' });
+      return;
+    }
     if (!manualKey) {
         toast({
             variant: 'destructive',
@@ -68,13 +96,11 @@ export function EmailViewClient({ email }: { email: Email }) {
 
     try {
         const plainText = simpleCipher(email.body, manualKey);
-
-        // This is a simple check to see if decryption was successful.
-        // A more robust implementation might look for specific plaintext markers.
-        // If the output is gibberish, it probably failed. This simple check
-        // for non-printable characters is a heuristic.
-        if (plainText.includes('')) {
-             throw new Error('Decryption resulted in invalid characters.');
+        // This is a simple check. If the key is wrong, it will likely throw an error or produce gibberish.
+        // A more robust system would include a checksum or marker in the original encrypted text.
+        // For our purposes, we'll check for non-printable characters as a failure heuristic.
+        if (/[^\x20-\x7E\n\r\t]/.test(plainText) && plainText.length > 0) {
+           throw new Error('Decryption resulted in non-printable characters.');
         }
 
         // Key is correct, now wait for biometrics
@@ -87,14 +113,15 @@ export function EmailViewClient({ email }: { email: Email }) {
         toast({ 
             variant: 'destructive', 
             title: 'Decryption Failed', 
-            description: 'The secret key is incorrect or the message is corrupted.' 
+            description: `The secret key is incorrect. ${MAX_DECRYPTION_ATTEMPTS - (decryptionAttempts + 1)} attempts remaining.`
         });
+        await handleFailedAttempt('key');
     }
   }
 
-  const handleScanComplete = () => {
-    setShowBiometrics(false);
-    if (decryptionPurpose === 'body') {
+  const handleScanComplete = async (success: boolean) => {
+    if (success) {
+        setShowBiometrics(false);
         if(isAwaitingBiometrics) {
             setIsDecrypted(true); // Show the decrypted body
             toast({
@@ -103,8 +130,14 @@ export function EmailViewClient({ email }: { email: Email }) {
             });
         }
     } else {
-        setAttachmentUnlocked(true);
-        toast({ title: 'Attachment Unlocked!' });
+        // Biometric scan failed. Parent component handles notification.
+        await handleFailedAttempt('biometric');
+        if (decryptionAttempts + 1 < MAX_DECRYPTION_ATTEMPTS) {
+            // Do not close the dialog if there are attempts left
+        } else {
+            // Close dialog if locked
+            setShowBiometrics(false);
+        }
     }
   };
 
@@ -116,22 +149,38 @@ export function EmailViewClient({ email }: { email: Email }) {
         <h2 className="text-2xl font-bold font-headline mb-2">
           This Email is Encrypted
         </h2>
-        <p className="text-muted-foreground mb-6">
-          Enter your secret key to begin decryption. A biometric scan will be required as a second step.
-        </p>
-         <div className="flex w-full max-w-sm items-center space-x-2">
-            <Input
-              type="password"
-              placeholder="Enter your secret key..."
-              value={manualKey}
-              onChange={(e) => setManualKey(e.target.value)}
-              className="font-mono"
-            />
-            <Button onClick={handleDecryptionAttempt}>
-                <KeyRound className="mr-2" />
-                Decrypt
-            </Button>
-        </div>
+        
+        {isLocked ? (
+            <>
+                <p className="text-destructive font-semibold mb-6">
+                    Too many failed attempts. This email has been permanently locked for security reasons.
+                </p>
+                <Lock className="h-12 w-12 mx-auto text-destructive" />
+            </>
+        ) : (
+             <>
+                <p className="text-muted-foreground mb-6">
+                    Enter your secret key to begin decryption. A biometric scan will be required as a second step.
+                </p>
+                <div className="flex w-full max-w-sm items-center space-x-2">
+                    <Input
+                        type="password"
+                        placeholder="Enter your secret key..."
+                        value={manualKey}
+                        onChange={(e) => setManualKey(e.target.value)}
+                        className="font-mono"
+                        disabled={isLocked}
+                    />
+                    <Button onClick={handleDecryptionAttempt} disabled={isLocked}>
+                        <KeyRound className="mr-2" />
+                        Decrypt
+                    </Button>
+                </div>
+                <p className="text-sm text-muted-foreground mt-4">
+                    {MAX_DECRYPTION_ATTEMPTS - decryptionAttempts} attempts remaining.
+                </p>
+             </>
+        )}
       </div>
     </div>
   );
@@ -175,20 +224,10 @@ export function EmailViewClient({ email }: { email: Email }) {
           {email.attachment && (
             <div className="mt-8 border-t pt-4">
               <h3 className="font-semibold mb-2">Attachment</h3>
-              {attachmentUnlocked ? (
-                 <a href="#" className="flex items-center gap-2 text-primary hover:underline">
-                    <Paperclip className="h-4 w-4" />
-                    <span>{email.attachment.name} ({email.attachment.size})</span>
-                 </a>
-              ): (
-                <Button onClick={() => {
-                  setDecryptionPurpose('attachment');
-                  setShowBiometrics(true);
-                }}>
+                <Button disabled>
                     <Lock className="mr-2 h-4 w-4" />
-                    Scan Face to Unlock Attachment
+                    Attachment Unlocking Coming Soon
                 </Button>
-              )}
             </div>
           )}
         </div>
@@ -200,14 +239,12 @@ export function EmailViewClient({ email }: { email: Email }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Biometric Verification</AlertDialogTitle>
             <AlertDialogDescription>
-             {decryptionPurpose === 'body' 
-                ? "Secret key accepted. Please complete the face scan to view the message."
-                : "A face scan is required to access this secure attachment."
-             }
+              Secret key accepted. Please complete the face scan to view the message.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <BiometricScanner
             onComplete={handleScanComplete}
+            maxAttempts={MAX_DECRYPTION_ATTEMPTS}
           />
         </AlertDialogContent>
       </AlertDialog>

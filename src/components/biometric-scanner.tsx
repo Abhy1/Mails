@@ -8,7 +8,12 @@ import { useToast } from '@/hooks/use-toast';
 
 type ScanStatus = 'idle' | 'scanning' | 'success' | 'failure';
 
-export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
+type BiometricScannerProps = {
+  onComplete: (success: boolean) => void;
+  maxAttempts?: number;
+};
+
+export function BiometricScanner({ onComplete, maxAttempts = 3 }: BiometricScannerProps) {
   const [status, setStatus] = useState<ScanStatus>('idle');
   const [attempts, setAttempts] = useState(0);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -63,34 +68,46 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
   useEffect(() => {
     if (status === 'scanning') {
       const timer = setTimeout(() => {
-        // Stop the camera stream right after the "scan" finishes
         stopCameraStream();
-        if (Math.random() < 0.1 && attempts < 1) {
+        // Simulate a scan failure. In a real app, this would come from a face recognition API.
+        const scanSucceeded = Math.random() > 0.3; // 70% chance of success for demo
+
+        if (!scanSucceeded && attempts < maxAttempts - 1) {
           setStatus('failure');
-          setAttempts(attempts + 1);
+          const newAttempts = attempts + 1;
+          setAttempts(newAttempts);
           toast({
             variant: 'destructive',
             title: 'Biometric Scan Failed',
-            description: 'Could not verify identity. Please try again.',
+            description: `Could not verify identity. ${maxAttempts - newAttempts} attempts remaining.`,
           });
+          onComplete(false);
         } else {
           setStatus('success');
         }
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [status, attempts, stopCameraStream, toast]);
+  }, [status, attempts, stopCameraStream, toast, onComplete, maxAttempts]);
 
   useEffect(() => {
     if (status === 'success') {
       const timer = setTimeout(() => {
-        onComplete();
+        onComplete(true);
       }, 1500);
       return () => clearTimeout(timer);
     }
   }, [status, onComplete]);
 
   const handleScan = async () => {
+    if (attempts >= maxAttempts) {
+        toast({
+            variant: 'destructive',
+            title: 'Too Many Attempts',
+            description: 'You have exceeded the maximum number of scan attempts.',
+        });
+        return;
+    }
     const permissionGranted = await getCameraPermission();
     if (!permissionGranted) {
       toast({
@@ -124,6 +141,9 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
       default: return <p className="font-semibold">Ready to Scan</p>;
     }
   };
+
+  const remainingAttempts = maxAttempts - attempts;
+  const isLocked = remainingAttempts <= 0;
 
   return (
     <div className="flex flex-col items-center space-y-4 p-6 rounded-lg border-2 border-dashed">
@@ -173,16 +193,20 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
           <Button
             onClick={handleScan}
             className="w-full"
+            disabled={isLocked}
           >
             <ScanFace className="mr-2 h-4 w-4" /> Start Scan
           </Button>
         )}
         {status === 'failure' && (
-          <Button onClick={handleRetry} className="w-full">
+          <Button onClick={handleRetry} className="w-full" disabled={isLocked}>
             Retry Scan
           </Button>
         )}
       </div>
+       {isLocked && (
+            <p className="text-sm font-semibold text-destructive">Maximum attempts reached. Access denied.</p>
+        )}
     </div>
   );
 }
