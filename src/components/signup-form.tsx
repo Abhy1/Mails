@@ -74,6 +74,9 @@ export function SignupForm() {
   });
 
   const handleFinalSubmit = async () => {
+    // Prevent double submission
+    if (isSubmitting) return;
+
     setIsSubmitting(true);
     const values = form.getValues();
     
@@ -96,7 +99,6 @@ export function SignupForm() {
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
       
-      // Sign the user out immediately after creation
       await signOut(auth);
 
       toast({
@@ -126,8 +128,7 @@ export function SignupForm() {
     }
   };
 
-
-  const onNextStep = async (isBiometricScan?: boolean) => {
+  const onNextStep = async () => {
     const currentStepIndex = stepOrder.indexOf(step);
 
     if (step === 'details') {
@@ -139,7 +140,7 @@ export function SignupForm() {
       if (!isValid) return;
     }
      if (step === 'biometrics') {
-      await handleFinalSubmit();
+      // This case is handled by the buttons themselves now
       return;
     }
 
@@ -306,7 +307,7 @@ export function SignupForm() {
                   <p className="text-muted-foreground">
                     For an extra layer of security when accessing attachments.
                   </p>
-                  <BiometricScanner onComplete={() => onNextStep(true)} />
+                  <BiometricScanner onComplete={handleFinalSubmit} />
                 </div>
               )}
               </form>
@@ -327,7 +328,7 @@ export function SignupForm() {
         
         {step !== 'biometrics' && (
           <Button
-            onClick={() => onNextStep(false)}
+            onClick={() => onNextStep()}
             disabled={isSubmitting}
           >
             Next <ArrowRight className="ml-2" />
@@ -336,7 +337,7 @@ export function SignupForm() {
          
         {step === 'biometrics' && (
           <Button
-            onClick={() => onNextStep(false)}
+            onClick={handleFinalSubmit}
             variant="secondary"
             disabled={isSubmitting}
           >
