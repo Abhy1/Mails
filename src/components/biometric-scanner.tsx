@@ -15,6 +15,14 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const { toast } = useToast();
 
+  const stopCameraStream = useCallback(() => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
   const getCameraPermission = useCallback(async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       console.error('Camera API not supported');
@@ -24,7 +32,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
         title: 'Camera Not Supported',
         description: 'Your browser does not support camera access for this feature.',
       });
-      return;
+      return false;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -32,6 +40,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
+      return true;
     } catch (error) {
       console.error('Error accessing camera:', error);
       setHasCameraPermission(false);
@@ -40,23 +49,22 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
         title: 'Camera Access Denied',
         description: 'Please enable camera permissions in your browser settings.',
       });
+      return false;
     }
   }, [toast]);
 
+  // Cleanup effect to stop camera on unmount
   useEffect(() => {
-    getCameraPermission();
-
     return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach((track) => track.stop());
-      }
+      stopCameraStream();
     };
-  }, [getCameraPermission]);
+  }, [stopCameraStream]);
 
   useEffect(() => {
     if (status === 'scanning') {
       const timer = setTimeout(() => {
+        // Stop the camera stream right after the "scan" finishes
+        stopCameraStream();
         if (Math.random() < 0.1 && attempts < 1) {
           setStatus('failure');
           setAttempts(attempts + 1);
@@ -66,7 +74,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [status, attempts]);
+  }, [status, attempts, stopCameraStream]);
 
   useEffect(() => {
     if (status === 'success') {
@@ -77,8 +85,9 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
     }
   }, [status, onComplete]);
 
-  const handleScan = () => {
-    if (!hasCameraPermission) {
+  const handleScan = async () => {
+    const permissionGranted = await getCameraPermission();
+    if (!permissionGranted) {
       toast({
         variant: 'destructive',
         title: 'Cannot Scan',
@@ -90,7 +99,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
   };
 
   const handleRetry = () => {
-    setStatus('scanning');
+    handleScan(); // Re-run the permission check and scan
   };
 
   const StatusIcon = () => {
@@ -121,7 +130,7 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
           playsInline
           muted
         />
-        {hasCameraPermission === false && (
+        {status !== 'scanning' && hasCameraPermission !== true && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 text-center p-4">
             <VideoOff className="h-10 w-10 text-destructive mb-2" />
             <p className="font-semibold text-destructive">Camera Disabled</p>
@@ -159,7 +168,6 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
           <Button
             onClick={handleScan}
             className="w-full"
-            disabled={!hasCameraPermission}
           >
             <ScanFace className="mr-2 h-4 w-4" /> Start Scan
           </Button>
