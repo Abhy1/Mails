@@ -57,7 +57,7 @@ export function ComposeForm() {
   const [showDialog, setShowDialog] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const { userProfile, loading: profileLoading } = useUserProfile(user?.uid);
   const firestore = useFirestore();
 
@@ -140,6 +140,8 @@ export function ComposeForm() {
     }
     setShowDialog(false);
   }
+
+  const isLoading = isPending || userLoading || profileLoading || form.formState.isSubmitting;
 
   return (
     <>
@@ -234,7 +236,7 @@ export function ComposeForm() {
                 <span className="sr-only">Attach file (coming soon)</span>
               </Button>
             </div>
-            <Button type="submit" disabled={isPending || profileLoading || form.formState.isSubmitting}>
+            <Button type="submit" disabled={isLoading}>
               {form.formState.isSubmitting ? 'Sending...' : <><Send className="mr-2" /> Send Message</>}
             </Button>
           </div>
