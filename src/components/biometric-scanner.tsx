@@ -68,13 +68,18 @@ export function BiometricScanner({ onComplete }: { onComplete: () => void }) {
         if (Math.random() < 0.1 && attempts < 1) {
           setStatus('failure');
           setAttempts(attempts + 1);
+          toast({
+            variant: 'destructive',
+            title: 'Biometric Scan Failed',
+            description: 'Could not verify identity. Please try again.',
+          });
         } else {
           setStatus('success');
         }
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [status, attempts, stopCameraStream]);
+  }, [status, attempts, stopCameraStream, toast]);
 
   useEffect(() => {
     if (status === 'success') {
