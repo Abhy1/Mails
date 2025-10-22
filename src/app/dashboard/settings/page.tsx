@@ -42,7 +42,7 @@ export default function SettingsPage() {
         <Card className="max-w-2xl">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><KeyRound /> Your Secret Key</CardTitle>
-                <CardDescription>This key is required by others to send you encrypted emails, and for you to decrypt them. Keep it safe and do not share it publicly.</CardDescription>
+                <CardDescription>This is your user-defined secret key. It's required to decrypt your emails. Keep it safe and do not share it publicly.</CardDescription>
             </CardHeader>
             <CardContent>
                 {isLoading ? (

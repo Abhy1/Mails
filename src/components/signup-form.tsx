@@ -10,10 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import {
   ArrowLeft,
   ArrowRight,
-  ClipboardCopy,
   KeyRound,
   Mail,
-  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,24 +30,30 @@ import { useAuth, useFirestore } from '@/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
-const formSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z
-    .string()
-    .min(8, { message: 'Password must be at least 8 characters.' }),
-});
+const formSchema = z
+  .object({
+    name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+    email: z.string().email({ message: 'Please enter a valid email.' }),
+    password: z
+      .string()
+      .min(8, { message: 'Password must be at least 8 characters.' }),
+    secretKey: z
+      .string()
+      .min(12, { message: 'Secret Key must be at least 12 characters.' }),
+    confirmSecretKey: z.string(),
+  })
+  .refine((data) => data.secretKey === data.confirmSecretKey, {
+    message: "Secret keys don't match",
+    path: ['confirmSecretKey'],
+  });
 
 type Step = 'details' | 'key' | 'biometrics' | 'complete';
 
 const stepOrder: Step[] = ['details', 'key', 'biometrics', 'complete'];
 const totalSteps = stepOrder.length - 1;
 
-const generateSimpleKey = () => 'secret-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
-
 export function SignupForm() {
   const [step, setStep] = useState<Step>('details');
-  const [secretKey, setSecretKey] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
@@ -58,33 +62,25 @@ export function SignupForm() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      secretKey: '',
+      confirmSecretKey: '',
+    },
     mode: 'onChange',
   });
-
-  const generateKey = () => {
-    const newKey = generateSimpleKey();
-    setSecretKey(newKey);
-    toast({
-      title: 'Secret Key Generated!',
-      description: 'Your unique secret key has been created.',
-    });
-  };
-
-  const copyKey = () => {
-    navigator.clipboard.writeText(secretKey);
-    toast({
-      title: 'Key Copied!',
-      description: 'Your secret key has been copied to the clipboard.',
-    });
-  };
 
   const onNextStep = async () => {
     const currentStepIndex = stepOrder.indexOf(step);
     if (step === 'details') {
-      const isValid = await form.trigger();
+      const isValid = await form.trigger(['name', 'email', 'password']);
       if (!isValid) return;
-      if (!secretKey) generateKey();
+    }
+    if (step === 'key') {
+      const isValid = await form.trigger(['secretKey', 'confirmSecretKey']);
+      if (!isValid) return;
     }
     if (currentStepIndex < totalSteps) {
       setStep(stepOrder[currentStepIndex + 1]);
@@ -101,15 +97,6 @@ export function SignupForm() {
   const onComplete = async () => {
     setIsSubmitting(true);
     const values = form.getValues();
-    if (!secretKey) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Please generate a secret key before completing setup.',
-      });
-      setIsSubmitting(false);
-      return;
-    }
     
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -126,7 +113,7 @@ export function SignupForm() {
         uid: user.uid,
         name: values.name,
         email: values.email,
-        secretKey: secretKey,
+        secretKey: values.secretKey, // Use the user-provided key
         createdAt: serverTimestamp(),
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
@@ -179,102 +166,127 @@ export function SignupForm() {
             transition={{ duration: 0.3 }}
             className="w-full absolute"
           >
-            {step === 'details' && (
-              <Form {...form}>
-                <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); onNextStep(); }}>
-                   <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Full Name</FormLabel>
-                        <div className="relative">
-                          <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
-                            <Input placeholder="Alex Doe" {...field} className="pl-10" />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
-                            <Input
-                              placeholder="you@example.com"
-                              {...field}
-                              className="pl-10"
-                            />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <div className="relative">
-                          <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
-                            <Input
-                              type="password"
-                              placeholder="••••••••"
-                              {...field}
-                              className="pl-10"
-                            />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </form>
-              </Form>
-            )}
-
-            {step === 'key' && (
-              <div className="text-center space-y-4">
-                <h3 className="font-headline text-2xl font-bold">
-                  Your Secret Key
-                </h3>
-                <p className="text-muted-foreground">
-                  This key is essential for decrypting your emails. Store it
-                  safely.
-                </p>
-                {secretKey ? (
-                  <div className="p-4 bg-muted rounded-lg font-mono text-center break-all relative">
-                    {secretKey}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={copyKey}
-                      className="absolute top-2 right-2 h-8 w-8"
-                    >
-                      <ClipboardCopy className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button onClick={generateKey} className="w-full" size="lg">
-                    <Sparkles className="mr-2" />
-                    Generate My Key
-                  </Button>
+            <Form {...form}>
+              <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); onNextStep(); }}>
+                {step === 'details' && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Full Name</FormLabel>
+                          <div className="relative">
+                            <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <FormControl>
+                              <Input placeholder="Alex Doe" {...field} className="pl-10" />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <div className="relative">
+                            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <FormControl>
+                              <Input
+                                placeholder="you@example.com"
+                                {...field}
+                                className="pl-10"
+                              />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Password</FormLabel>
+                          <div className="relative">
+                            <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                {...field}
+                                className="pl-10"
+                              />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
                 )}
-                 <Button onClick={generateKey} variant="link" size="sm">
-                    Generate New Key
-                </Button>
-              </div>
-            )}
+
+                {step === 'key' && (
+                  <div className="space-y-4">
+                    <div className="text-center">
+                      <h3 className="font-headline text-2xl font-bold">
+                        Create Your Secret Key
+                      </h3>
+                      <p className="text-muted-foreground">
+                        This key is essential for decrypting your emails.
+                        Choose something secure and memorable.
+                      </p>
+                    </div>
+                     <FormField
+                      control={form.control}
+                      name="secretKey"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Secret Key</FormLabel>
+                           <div className="relative">
+                            <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="Enter your secret key"
+                                {...field}
+                                className="pl-10"
+                              />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="confirmSecretKey"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Confirm Secret Key</FormLabel>
+                           <div className="relative">
+                            <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="Confirm your secret key"
+                                {...field}
+                                className="pl-10"
+                              />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
+              </form>
+            </Form>
 
             {step === 'biometrics' && (
               <div className="text-center space-y-4">
@@ -322,7 +334,7 @@ export function SignupForm() {
         {step !== 'complete' && step !== 'biometrics' && (
           <Button
             onClick={onNextStep}
-            disabled={(step === 'key' && !secretKey) || (step === 'details' && !form.formState.isValid) || isSubmitting}
+            disabled={isSubmitting}
           >
             Next <ArrowRight className="ml-2" />
           </Button>
