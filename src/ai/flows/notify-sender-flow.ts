@@ -9,16 +9,20 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { initializeApp, getApps, type App } from 'firebase-admin/app';
 import type { UserProfile } from '@/lib/data';
 import { firebaseConfig } from '@/firebase';
 
-function getAuthenticatedApp(): FirebaseApp {
+// Helper to initialize Firebase Admin SDK safely on the server.
+function getAuthenticatedApp(): App {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  return initializeApp(firebaseConfig);
+  // We are on the server, so we can use the admin SDK
+  return initializeApp({
+    projectId: firebaseConfig.projectId,
+  });
 }
 
 const db = getFirestore(getAuthenticatedApp());
@@ -69,7 +73,7 @@ const notifySenderFlow = ai.defineFlow(
       const fallbackSubject = `Security Alert for your email: "${input.emailSubject}"`;
       const fallbackBody = `A failed ${input.attemptType} decryption attempt was made on your email by ${input.recipientProfile.name} (${input.recipientProfile.email}).`;
 
-      await addDoc(collection(db, 'emails'), {
+      await db.collection('emails').add({
         sender: {
           name: 'CryptMail Security',
           email: 'security@cryptmail.system',
@@ -80,7 +84,7 @@ const notifySenderFlow = ai.defineFlow(
         },
         subject: fallbackSubject,
         body: fallbackBody,
-        date: serverTimestamp(),
+        date: new Date(),
         isRead: false,
         isEncrypted: false,
         attachment: null,
@@ -89,7 +93,7 @@ const notifySenderFlow = ai.defineFlow(
     }
 
     // Create a new email document in Firestore to act as the notification
-    await addDoc(collection(db, 'emails'), {
+    await db.collection('emails').add({
       sender: {
         name: 'CryptMail Security',
         email: 'security@cryptmail.system',
@@ -100,7 +104,7 @@ const notifySenderFlow = ai.defineFlow(
       },
       subject: output.subject,
       body: output.body,
-      date: serverTimestamp(),
+      date: new Date(),
       isRead: false,
       isEncrypted: false, // Security alerts are not encrypted
       attachment: null,

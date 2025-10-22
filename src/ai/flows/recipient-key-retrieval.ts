@@ -10,17 +10,19 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getFirestore, collection, query, where, getDocs, limit } from 'firebase/firestore';
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { initializeApp, getApps, type App } from 'firebase-admin/app';
 import { firebaseConfig } from '@/firebase';
 import type { UserProfile } from '@/lib/data';
 
-// Helper to initialize Firebase Client SDK safely on the server.
-function getAuthenticatedApp(): FirebaseApp {
+// Helper to initialize Firebase Admin SDK safely on the server.
+function getAuthenticatedApp(): App {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-  return initializeApp(firebaseConfig);
+  return initializeApp({
+    projectId: firebaseConfig.projectId,
+  });
 }
 
 const db = getFirestore(getAuthenticatedApp());
@@ -39,9 +41,9 @@ const RecipientKeyRetrievalOutputSchema = z.object({
 export type RecipientKeyRetrievalOutput = z.infer<typeof RecipientKeyRetrievalOutputSchema>;
 
 async function findUserByEmail(email: string): Promise<UserProfile | null> {
-  const usersRef = collection(db, 'users');
-  const q = query(usersRef, where('email', '==', email), limit(1));
-  const querySnapshot = await getDocs(q);
+  const usersRef = db.collection('users');
+  const q = usersRef.where('email', '==', email).limit(1);
+  const querySnapshot = await q.get();
 
   if (querySnapshot.empty) {
     return null;
