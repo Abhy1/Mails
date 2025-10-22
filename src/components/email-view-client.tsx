@@ -58,37 +58,34 @@ export function EmailViewClient({ email }: { email: Email }) {
       toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'Your secret key is not available.' });
       return;
     }
-    if (secretKeyInput === userProfile.secretKey) {
-      try {
-        const plainText = simpleCipher(email.body, secretKeyInput);
-        setDecryptedBody(plainText);
-        setIsDecrypted(true);
-        toast({
-          title: 'Decryption Successful',
-          description: 'Email content is now visible.',
-        });
-      } catch (e) {
-         toast({ variant: 'destructive', title: 'Decryption Failed', description: 'This message may be corrupted.' });
-      }
-    } else {
-      const newAttempts = attempts + 1;
-      setAttempts(newAttempts);
-      toast({
-        variant: 'destructive',
-        title: `Decryption Failed (Attempt ${newAttempts}/${MAX_ATTEMPTS})`,
-        description: 'The secret key is incorrect.',
-      });
 
-      if (newAttempts >= MAX_ATTEMPTS) {
-        setIsDestroyed(true);
-        // In a real app, you would also delete the document from Firestore.
-        toast({
-          variant: 'destructive',
-          title: 'Email Destroyed',
-          description:
-            'Too many failed decryption attempts. This email has been permanently deleted.',
-        });
-      }
+    // Decrypt with the LOGGED IN USER's key.
+    const keyToUse = secretKeyInput || userProfile.secretKey;
+    
+    // We only prompt for the key if it's not already autofilled
+    if (!secretKeyInput && userProfile.secretKey) {
+      setSecretKeyInput(userProfile.secretKey);
+    }
+
+    try {
+      const plainText = simpleCipher(email.body, keyToUse);
+      setDecryptedBody(plainText);
+      setIsDecrypted(true);
+      toast({
+        title: 'Decryption Successful',
+        description: 'Email content is now visible.',
+      });
+    } catch (e) {
+        setAttempts(attempts + 1);
+        toast({ variant: 'destructive', title: 'Decryption Failed', description: 'The secret key is incorrect or the message is corrupted.' });
+        if (attempts + 1 >= MAX_ATTEMPTS) {
+            setIsDestroyed(true);
+            toast({
+                variant: 'destructive',
+                title: 'Email Destroyed',
+                description: 'Too many failed decryption attempts. This email has been permanently deleted.',
+            });
+        }
     }
   };
 
@@ -100,15 +97,21 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          Enter your secret key to decrypt this message.
+          Your secret key has been pre-filled. Click Decrypt to view the message.
         </p>
         <div className="flex gap-2">
           <Input
             type="password"
-            placeholder="Enter your secret key..."
-            value={secretKeyInput}
+            placeholder="Your secret key..."
+            value={secretKeyInput || (userProfile?.secretKey ? '••••••••••••••••' : '')}
             onChange={(e) => setSecretKeyInput(e.target.value)}
             className="flex-1"
+            readOnly={!!userProfile?.secretKey && !secretKeyInput}
+            onClick={() => {
+              if (userProfile?.secretKey) {
+                setSecretKeyInput('');
+              }
+            }}
           />
           <Button onClick={handleDecrypt}>
             <Unlock className="mr-2" />

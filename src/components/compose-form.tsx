@@ -91,6 +91,7 @@ export function ComposeForm() {
       return;
     }
   
+    // Asymmetric encryption: Use the RECIPIENT's key to encrypt.
     const bodyToSave = values.isEncrypted && recipientStatus?.recipientProfile?.secretKey
       ? simpleCipher(values.body, recipientStatus.recipientProfile.secretKey)
       : values.body;
@@ -103,7 +104,7 @@ export function ComposeForm() {
           email: user.email,
         },
         recipient: {
-          name: values.recipient, // In a real app, you might look up the recipient's name
+          name: recipientStatus?.recipientProfile?.name || values.recipient, 
           email: values.recipient,
         },
         subject: values.subject,
