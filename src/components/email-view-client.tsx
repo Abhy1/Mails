@@ -11,6 +11,7 @@ import {
   Paperclip,
   Flame,
   FileLock2,
+  AlertTriangle,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -28,7 +29,7 @@ import { simpleCipher } from '@/lib/utils';
 import { Skeleton } from './ui/skeleton';
 import { useUserProfile } from '@/hooks/use-user-profile';
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS_MANUAL = 1; // Give one manual try if auto-decrypt fails.
 
 export function EmailViewClient({ email }: { email: Email }) {
   const { user, loading: userLoading } = useUser();
@@ -36,7 +37,7 @@ export function EmailViewClient({ email }: { email: Email }) {
   const [decryptedBody, setDecryptedBody] = useState('');
   const [isDecrypted, setIsDecrypted] = useState(!email.isEncrypted);
   const [isDestroyed, setIsDestroyed] = useState(false);
-  const [attempts, setAttempts] = useState(0);
+  const [decryptionFailed, setDecryptionFailed] = useState(false);
   const [showBiometrics, setShowBiometrics] = useState(false);
   const [attachmentUnlocked, setAttachmentUnlocked] = useState(false);
   const { toast } = useToast();
@@ -45,6 +46,7 @@ export function EmailViewClient({ email }: { email: Email }) {
   const isLoading = userLoading || profileLoading;
 
   useEffect(() => {
+    // If the email is not encrypted, just show the body.
     if (email && !email.isEncrypted) {
       setDecryptedBody(email.body);
       setIsDecrypted(true);
@@ -52,47 +54,30 @@ export function EmailViewClient({ email }: { email: Email }) {
   }, [email]);
 
   useEffect(() => {
-    // Auto-decrypt if the user's secret key is available and the email is encrypted
-    if (userProfile?.secretKey && email.isEncrypted && !isDecrypted && !isDestroyed) {
-        handleDecrypt(userProfile.secretKey, true);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userProfile, email, isDecrypted, isDestroyed]);
-
-
-  const handleDecrypt = (key: string, isAutoDecrypt = false) => {
-    if (!key) {
-      if (!isAutoDecrypt) {
-        toast({ variant: 'destructive', title: 'Cannot decrypt', description: 'Your secret key is required.' });
-      }
-      return;
-    }
-
-    try {
-      const plainText = simpleCipher(email.body, key);
-      setDecryptedBody(plainText);
-      setIsDecrypted(true);
-      if (!isAutoDecrypt) {
-        toast({
-            title: 'Decryption Successful',
-            description: 'Email content is now visible.',
-        });
-      }
-    } catch (e) {
-        setAttempts(attempts + 1);
-        if (!isAutoDecrypt) {
-            toast({ variant: 'destructive', title: 'Decryption Failed', description: 'The secret key is incorrect or the message is corrupted.' });
-        }
-        if (attempts + 1 >= MAX_ATTEMPTS) {
-            setIsDestroyed(true);
+    // Auto-decrypt if the user's secret key is available and the email is encrypted.
+    // This is the primary decryption logic using the recipient's (the logged-in user's) own key.
+    if (userProfile?.secretKey && email.isEncrypted && !isDecrypted && !isDestroyed && !decryptionFailed) {
+        try {
+            const plainText = simpleCipher(email.body, userProfile.secretKey);
+            setDecryptedBody(plainText);
+            setIsDecrypted(true);
+            setDecryptionFailed(false);
             toast({
-                variant: 'destructive',
-                title: 'Email Destroyed',
-                description: 'Too many failed decryption attempts. This email has been permanently deleted.',
+                title: 'Decryption Successful',
+                description: 'Email content is now visible.',
+            });
+        } catch (e) {
+            console.error("Automatic decryption failed:", e);
+            setDecryptionFailed(true);
+            toast({ 
+                variant: 'destructive', 
+                title: 'Automatic Decryption Failed', 
+                description: 'The message may be corrupted or your stored key is incorrect.' 
             });
         }
     }
-  };
+  }, [userProfile, email, isDecrypted, isDestroyed, toast, decryptionFailed]);
+
 
   const DecryptionGate = () => (
     <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-muted/50">
@@ -102,46 +87,29 @@ export function EmailViewClient({ email }: { email: Email }) {
           This Email is Encrypted
         </h2>
         <p className="text-muted-foreground mb-6">
-          Your secret key is required to view this message. It is being automatically applied. If decryption fails, you may be prompted to enter it manually.
+          Your secret key is being automatically applied to decrypt this message. Please wait.
         </p>
          <div className="flex items-center justify-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             <p className="ml-4 text-muted-foreground">Decrypting...</p>
         </div>
-        <p className="text-sm text-destructive mt-4 h-5">
-          {attempts > 0 && `Failed attempts: ${attempts}/${MAX_ATTEMPTS}`}
-        </p>
       </div>
     </div>
   );
 
-  const ManualDecryptionGate = () => (
-     <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-muted/50">
+  const DecryptionFailedView = () => (
+     <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-destructive/10">
       <div className="w-full max-w-sm">
-        <FileLock2 className="h-16 w-16 mx-auto text-primary mb-4" />
-        <h2 className="text-2xl font-bold font-headline mb-2">
-          Manual Decryption Required
+        <AlertTriangle className="h-16 w-16 mx-auto text-destructive mb-4" />
+        <h2 className="text-2xl font-bold font-headline text-destructive mb-2">
+          Decryption Failed
         </h2>
-        <p className="text-muted-foreground mb-6">
-            Automatic decryption failed. Please enter your secret key to view this message.
+        <p className="text-destructive/80 mb-6">
+            We could not decrypt this message using the secret key stored in your profile. The message may be corrupted, or your key may be incorrect.
         </p>
-        <div className="flex gap-2">
-          <Input
-            type="password"
-            placeholder="Your secret key..."
-            value={userProfile?.secretKey || ''}
-            onChange={(e) => handleDecrypt(e.target.value)}
-            className="flex-1"
-            readOnly // Making this read-only as we use a button to trigger decryption with the profile key.
-          />
-          <Button onClick={() => userProfile && handleDecrypt(userProfile.secretKey)}>
-            <Unlock className="mr-2" />
-            Decrypt
-          </Button>
-        </div>
-        <p className="text-sm text-destructive mt-4 h-5">
-          {`Failed attempts: ${attempts}/${MAX_ATTEMPTS}`}
-        </p>
+        <Button variant="secondary" onClick={() => router.push('/dashboard/settings')}>
+            Check Your Secret Key
+        </Button>
       </div>
     </div>
   )
@@ -164,6 +132,8 @@ export function EmailViewClient({ email }: { email: Email }) {
   }
 
   const displayDate = email.date ? (email.date as any).toDate ? (email.date as any).toDate() : new Date(email.date) : new Date();
+
+  const router = require('next/navigation').useRouter();
 
   return (
     <>
@@ -216,8 +186,10 @@ export function EmailViewClient({ email }: { email: Email }) {
             </div>
           )}
         </div>
+      ) : decryptionFailed ? (
+        <DecryptionFailedView />
       ) : (
-        attempts > 0 ? <ManualDecryptionGate /> : <DecryptionGate />
+        <DecryptionGate />
       )}
       <AlertDialog open={showBiometrics} onOpenChange={setShowBiometrics}>
         <AlertDialogContent>
