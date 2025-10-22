@@ -4,8 +4,9 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { getClientAuth, getClientFirestore } from '@/firebase';
-import { getApp } from 'firebase/app';
+import { getFirebaseApp } from '@/firebase';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 
 interface FirebaseContextType {
   auth: Auth;
@@ -37,11 +38,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Initialize services on the client side
-    const auth = getClientAuth();
-    const firestore = getClientFirestore();
-    const firebaseApp = getApp();
+    const app = getFirebaseApp();
+    const auth = getAuth(app);
+    const firestore = getFirestore(app);
 
-    setServices({ auth, firestore, firebaseApp });
+    setServices({ auth, firestore, firebaseApp: app });
   }, []);
 
   // Render a loading state or null until services are initialized

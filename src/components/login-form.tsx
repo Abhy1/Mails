@@ -57,10 +57,7 @@ export function LoginForm() {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description:
-          error.code === 'auth/invalid-credential'
-            ? 'Incorrect email or password.'
-            : 'An error occurred. Please try again.',
+        description: error.message || 'An error occurred. Please try again.',
       });
     } finally {
       setIsSubmitting(false);

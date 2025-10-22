@@ -119,6 +119,7 @@ export function SignupForm() {
       );
       const user = userCredential.user;
 
+      // Now update the profile and create the Firestore document
       await updateProfile(user, { displayName: values.name });
 
       const userProfile = {
