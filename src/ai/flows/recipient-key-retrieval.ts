@@ -10,37 +10,20 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
+import { getFirestore, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { firebaseConfig } from '@/firebase';
 import type { UserProfile } from '@/lib/data';
 
-// Helper to initialize Firebase Admin SDK safely
-function getAdminApp(): App {
+// Helper to initialize Firebase Client SDK safely
+function getClientApp(): FirebaseApp {
   if (getApps().length > 0) {
     return getApps()[0];
   }
-
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (!serviceAccount) {
-    console.warn(
-      "Firebase Admin Service Account not found in environment variables. Using Application Default Credentials. This might not work in all environments."
-    );
-    return initializeApp();
-  }
-
-  try {
-    const serviceAccountJson = JSON.parse(serviceAccount);
-    return initializeApp({
-      credential: cert(serviceAccountJson),
-    });
-  } catch (e: any) {
-    console.error('Error initializing Firebase Admin SDK with service account:', e.message);
-    throw new Error('Failed to initialize Firebase Admin SDK. Please check your FIREBASE_SERVICE_ACCOUNT_KEY.');
-  }
+  return initializeApp(firebaseConfig);
 }
 
-
-const db = getFirestore(getAdminApp());
+const db = getFirestore(getClientApp());
 
 const RecipientKeyRetrievalInputSchema = z.object({
   recipientEmail: z.string().email().describe('The email address of the recipient.'),
@@ -56,12 +39,14 @@ const RecipientKeyRetrievalOutputSchema = z.object({
 export type RecipientKeyRetrievalOutput = z.infer<typeof RecipientKeyRetrievalOutputSchema>;
 
 async function findUserByEmail(email: string): Promise<UserProfile | null> {
-  const usersRef = db.collection('users');
-  const snapshot = await usersRef.where('email', '==', email).limit(1).get();
-  if (snapshot.empty) {
+  const usersRef = collection(db, 'users');
+  const q = query(usersRef, where('email', '==', email), limit(1));
+  const querySnapshot = await getDocs(q);
+
+  if (querySnapshot.empty) {
     return null;
   }
-  const userDoc = snapshot.docs[0];
+  const userDoc = querySnapshot.docs[0];
   const data = userDoc.data();
   return {
     uid: userDoc.id,
